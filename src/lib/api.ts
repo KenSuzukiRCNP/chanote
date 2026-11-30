@@ -8,6 +8,7 @@ import type {
   SessionFilter, SessionSummary, StatsFilter, StatsTotals, Vocab,
   SyncInfo, SyncReport, DiaryInfo, SyncConflict,
 } from "./types";
+import type { NoteFile } from "./notes/model";
 
 type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
 
@@ -105,6 +106,16 @@ export const api = {
   attachmentPath: (id: number) => invoke<string | null>("attachment_path", { id }),
   attachmentCounts: () => invoke<[number, number][]>("attachment_counts"),
   attachmentRebuildThumbs: () => invoke<[number, number]>("attachment_rebuild_thumbs"),
+
+  // procedure notes (手順ノート): Markdown vault
+  notesVault: () => invoke<{ path: string | null; suggestions: string[] }>("notes_vault"),
+  notesVaultSet: (path: string) => invoke<void>("notes_vault_set", { path }),
+  notesList: () => invoke<NoteFile[]>("notes_list"),
+  notesRead: (path: string) => invoke<{ text: string; mtime: number }>("notes_read", { path }),
+  /** Writes with a backup in _履歴/<stamp>/; fails if the file changed since `expectedMtime`. */
+  notesWrite: (path: string, text: string, expectedMtime: number | null, stamp: string) =>
+    invoke<number>("notes_write", { path, text, expectedMtime, stamp }),
+  notesAsset: (path: string) => invoke<string>("notes_asset", { path }),
 };
 
 export { isTauri };

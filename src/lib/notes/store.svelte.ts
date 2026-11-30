@@ -1,0 +1,118 @@
+// Loaded vault: file list, parsed notes (cached by mtime) and the reference index.
+import { api } from "$lib/api";
+import type { NoteDoc, NoteFile } from "./model";
+import { parseNote } from "./parse";
+import { buildVault, type Vault } from "./refs";
+import { get, vocab } from "$lib/vocab.svelte";
+import type { Vocab } from "$lib/types";
+
+export const notes = $state({
+  /** vault folder, null when not configured */
+  path: null as string | null,
+  suggestions: [] as string[],
+  files: [] as NoteFile[],
+  loading: false,
+  error: null as string | null,
+  /** bumped whenever docs change (Vault itself is not reactive) */
+  version: 0,
+  loaded: false,
+});
+
+const cache = new Map<string, { mtime: number; text: string; doc: NoteDoc }>();
+let index: Vault = buildVault([]);
+
+export function vaultIndex(): Vault {
+  void notes.version;
+  return index;
+}
+
+/** Notes shown in lists: not the vault's own files (_提案, _書式 …). */
+export function userDocs(): NoteDoc[] {
+  return vaultIndex().docs.filter((d) => !d.path.startsWith("_"));
+}
+
+export async function loadNotes(force = false): Promise<void> {
+  if (notes.loading) return;
+  notes.loading = true;
+  notes.error = null;
+  try {
+    const v = await api.notesVault();
+    notes.path = v.path;
+    notes.suggestions = v.suggestions;
+    if (!v.path) { notes.files = []; index = buildVault([]); notes.version++; return; }
+    const files = await api.notesList();
+    const keep = new Set(files.map((f) => f.path));
+    for (const k of [...cache.keys()]) if (!keep.has(k)) cache.delete(k);
+    for (const f of files) {
+      const c = cache.get(f.path);
+      if (c && c.mtime === f.mtime && !force) continue;
+      const r = await api.notesRead(f.path);
+      cache.set(f.path, { mtime: r.mtime, text: r.text, doc: parseNote(f.path, r.text) });
+    }
+    notes.files = files;
+    index = buildVault(files.map((f) => cache.get(f.path)!.doc).filter(Boolean));
+    notes.version++;
+    notes.loaded = true;
+  } catch (e) {
+    notes.error = String(e);
+  } finally {
+    notes.loading = false;
+  }
+}
+
+export function cached(path: string) {
+  return cache.get(path) ?? null;
+}
+
+export async function setVault(path: string) {
+  await api.notesVaultSet(path);
+  cache.clear();
+  await loadNotes(true);
+}
+
+/** Write a note through the backend (backup + mtime guard) and refresh the cache. */
+export async function writeNote(path: string, text: string, expectedMtime: number | null, stamp: string) {
+  const mtime = await api.notesWrite(path, text, expectedMtime, stamp);
+  cache.set(path, { mtime, text, doc: parseNote(path, text) });
+  index = buildVault([...cache.values()].map((c) => c.doc));
+  notes.version++;
+  return mtime;
+}
+
+export function stampNow(): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
+
+/** obsidian://open URL for a note (vault = folder name). */
+export function obsidianUrl(path: string): string | null {
+  if (!notes.path) return null;
+  const vaultName = notes.path.split(/[\\/]/).filter(Boolean).pop() ?? "";
+  return `obsidian://open?vault=${encodeURIComponent(vaultName)}&file=${encodeURIComponent(path.replace(/\.md$/, ""))}`;
+}
+
+// ---- link with practice records ----------------------------------------------------
+
+const clean = (s: string) => s.normalize("NFKC").replace(/[\s・]/g, "");
+
+/** The note whose title, file name or alias equals the temae's name (or its base's). */
+export function noteForTemae(temaeId: string | null | undefined): NoteDoc | null {
+  void notes.version;
+  const v = get(temaeId);
+  if (!v) return null;
+  const names = [v.ja];
+  const base = (v.meta as Record<string, unknown> | null)?.alias_of;
+  if (typeof base === "string" && get(base)) names.push(get(base)!.ja);
+  for (const n of names.map(clean)) {
+    const d = index.docs.find((d) => !d.path.startsWith("_") && [d.title, d.name, ...d.aliases].some((x) => clean(x) === n));
+    if (d) return d;
+  }
+  return null;
+}
+
+/** Temae vocab rows matching a note (title / name / aliases). */
+export function temaeForNote(doc: NoteDoc): Vocab[] {
+  const keys = new Set([doc.title, doc.name, ...doc.aliases].map(clean));
+  return (vocab.byKind["temae"] ?? []).filter((v) => keys.has(clean(v.ja)));
+}

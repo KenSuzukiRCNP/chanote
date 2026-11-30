@@ -16,6 +16,49 @@ one-paragraph English summary; the details are in Japanese.
 - 統計の期間の任意指定、CSV の列選択
 - 流派パック(裏千家以外)の追加 ── [docs/school-packs.md](docs/school-packs.md) 参照
 
+## [0.6.1] - 2026-11-30
+
+**Summary.** Procedure notes: start a new note from a base note (every phase refers to the
+base, so you write only the differences), from an empty skeleton of the standard phases, or
+as a copy. Sections and phases fold, in the note view and in the comparison (where each phase
+shows how many lines differ). The comparison's controls stay visible while scrolling.
+Proposals in which two fixes touch the same sentence now apply both.
+
+### 追加
+- **新しいノート**(手順ノート → 「＋ 新しいノート」): 題名・フォルダ・節(風炉/炉 × 濃茶/薄茶 ほか)を選び、始め方を選ぶ。
+  - 基準から: 基準ノートの大項目ごとに `→ [[基準#節#大項目]]` を並べた雛形。違う所だけを参照の行の下に字下げして書く。
+  - 空の雛形: 標準の大項目(濃茶は問答、炉の濃茶は中仕舞いも)。
+  - 複製: 既存のノートを写して書き換える。
+  - 作成後に Obsidian で開く(既定でオン)。
+- 節・大項目を畳む／開く(▸▾、「すべて畳む」「すべて開く」)。閲覧画面では畳んだ状態をノートごとに覚える。比較画面では大項目ごとに違いの行数を表示。
+
+### 変更
+- 比較画面の選択欄と「同じ行を隠す」などの操作欄を、スクロールしても上に残るようにした(閲覧・修正提案の操作欄も同様)。
+- 内容の無い箇条書き(`- ` だけの行)は表示しない。
+
+### 修正
+- 修正提案で、同じ文に2つの修正がある場合(例: 「三尺救って」→「三杓掬って」)、2つ目が「見つからない」になっていたのを修正。採用済みの修正を当てはめた文でも探す。
+- ルールの全項目を処理すると、ルールの行にも ✓ が付く。
+
+## [0.6.0] - 2026-11-30
+
+**Summary.** Procedure notes (手順ノート): chanote reads a folder of Markdown notes — an
+Obsidian vault, e.g. in iCloud Drive, so the same notes are edited in Obsidian on the Mac
+and iPhone — and adds what a plain editor cannot: a detail-level control, expansion of
+"same as …" references, marks for inferred and to-be-checked lines, a side-by-side
+comparison of any two procedures aligned by phase and line, and a review screen for
+proposed corrections (accept / reject / keep, applied with a backup of the old version).
+Temae in the records link to their note, and a note shows how often and when it was last
+practised. Desktop only for now. Format: [docs/notes-format.md](docs/notes-format.md).
+
+### 追加
+- **手順ノート**(サイドバー「手順ノート」、設定 → 手順ノート): Obsidian の保管庫フォルダを選んで読み込む。本文の編集は Obsidian で行う(「Obsidian で開く」)。
+  - 一覧: フォルダ別、検索、「#推測 あり」「#要確認 あり」「？ あり」「手順のあるノート」で絞り込み。
+  - 閲覧: 記述レベル(概要/標準/詳細まで)、参照(`→ [[ノート#節#大項目]]`)の展開、出典(`%%…%%`)の表示、不確実な箇所の印。
+  - 比較: 任意の2つの節を、大項目→行の順に揃えて左右に並べる。参照は展開して比べ、表記ゆれ(窯/釜、仕服/仕覆 など)は同じものとして扱う。「同じ行を隠す」「文ごとに分ける」。
+  - 修正提案(`_提案/` の Markdown): 項目ごと・ルールごとに採用/却下/保留を選んで適用。旧版は `_履歴/日時/` に保存。ノートが外部で変更されていたら適用しない。Obsidian のチェックボックスで付けた採用もそのまま扱える。
+  - 稽古記録との連携: 記録の点前に「手順」リンク(題名・別名が点前名と一致するノート)。ノートには稽古回数・最後に稽古した日と「記録を見る」。
+
 ## [0.5.1] - 2026-10-30
 
 **Summary.** Sync between devices through a folder in iCloud Drive, Dropbox or similar:

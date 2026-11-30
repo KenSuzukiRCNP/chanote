@@ -12,6 +12,7 @@
 //! - `attachment` : photos attached to sessions (files in the data dir, thumbnails)
 //! - `backup` : zip of the database + attachments, and restore
 //! - `sync`   : folder sync (change log per device in a shared folder)
+//! - `notes`  : procedure-note vault (Markdown files) — file I/O only
 //! - `model`  : serde types shared with the frontend
 
 pub mod attachment;
@@ -21,6 +22,7 @@ pub mod export;
 pub mod import;
 pub mod migrate;
 pub mod model;
+pub mod notes;
 pub mod pack;
 pub mod ranking;
 pub mod record;

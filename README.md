@@ -64,6 +64,12 @@ can be imported *as your own* diary, with their guest entries becoming your role
 **Japanese and English.** The interface is available in both. Tea terms are shown in
 Japanese, Japanese + romaji, or romaji only, with an English gloss on hover.
 
+**Learn procedures by their differences.** Point chanote at your Markdown procedure notes (an Obsidian vault in
+iCloud Drive keeps them the same on Mac and iPhone) and compare any two procedures — furo and ro, usucha and koicha,
+nagaita and daisu — side by side, aligned by phase and line. "Same as …" references are expanded, inferred and
+to-be-checked lines are marked, and proposed corrections can be accepted or rejected one by one with the old version
+kept. Records link to the matching note. Desktop only; format in [docs/notes-format.md](docs/notes-format.md).
+
 ## Which school?
 
 The built-in list of procedures is **Urasenke** (平点前, 小習十六ヶ条, 炭手前, 茶箱, 四ヶ伝,

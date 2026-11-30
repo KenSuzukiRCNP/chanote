@@ -4,18 +4,27 @@
   import { t, term, axisLabel } from "$lib/i18n.svelte";
   import { get, vocab } from "$lib/vocab.svelte";
   import type { Temae } from "$lib/types";
+  import { noteForTemae } from "$lib/notes/store.svelte";
 
   let { temae }: { temae: Temae } = $props();
 
   const name = $derived(
     term(get(temae.temae_alias_id) ?? get(temae.temae_id)) || temae.temae_free || "—",
   );
+  const note = $derived(noteForTemae(temae.temae_alias_id ?? temae.temae_id));
+  const noteHash = $derived(note ? "#/note/" + encodeURIComponent(note.path.replace(/\.md$/, "")) : "");
   const host = $derived(
     temae.host_id === vocab.selfId ? t("temae.myRole") : term(get(temae.host_id)) || temae.host_free || "",
   );
 </script>
 
 <span class="font-medium">{name}</span>
+{#if note}
+  <!-- the whole record card is a link, so this is a span (no nested <a>) -->
+  <span role="link" tabindex="0" class="text-[11px] rounded px-1 border border-line text-matcha-deep hover:bg-stone-50 cursor-pointer" title={note.title}
+    onclick={(e) => { e.preventDefault(); e.stopPropagation(); location.hash = noteHash; }}
+    onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); location.hash = noteHash; } }}>{t("temae.openNote")}</span>
+{/if}
 {#if temae.hearth && temae.hearth !== "?"}
   <span class="text-stone-500">{term(get("hearth." + temae.hearth)) || temae.hearth}</span>
 {/if}

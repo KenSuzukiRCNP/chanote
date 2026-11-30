@@ -8,6 +8,7 @@
   import type { AppInfo, ImportReport, ImportSource, ProfileInfo } from "$lib/types";
   import ImportDialog from "./ImportDialog.svelte";
   import SyncSettings from "./SyncSettings.svelte";
+  import VaultSetup from "./notes/VaultSetup.svelte";
 
   let info = $state<AppInfo | null>(null);
   let msg = $state<string | null>(null);
@@ -175,6 +176,11 @@
 
 <h2 class="text-base font-semibold mt-6 mb-2">{t("sync.title")}</h2>
 <SyncSettings profileName={profiles?.profiles.find((p) => p.id === profiles?.current)?.name ?? "chanote"} />
+
+{#if !platform.mobile}
+  <h2 class="text-base font-semibold mt-6 mb-2">{t("settings.notes")}</h2>
+  <div class="card max-w-xl"><VaultSetup /></div>
+{/if}
 
 <h2 class="text-base font-semibold mt-6 mb-2">{t("settings.data")}</h2>
 <div class="card max-w-xl flex flex-col gap-3 text-sm">

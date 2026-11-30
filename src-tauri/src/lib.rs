@@ -719,6 +719,60 @@ fn profile_switch(state: State<AppState>, id: String) -> CmdResult<()> {
     f.save(&state.root).map_err(e)
 }
 
+// ---- procedure notes (手順ノート) ----------------------------------------------
+
+const NOTES_VAULT_KEY: &str = "notes_vault";
+
+/// The configured vault folder (per profile).
+fn notes_root(state: &State<AppState>) -> CmdResult<PathBuf> {
+    match state.o().db.get_setting(NOTES_VAULT_KEY).map_err(e)? {
+        Some(p) if !p.is_empty() => Ok(PathBuf::from(p)),
+        _ => Err("notes vault is not set".into()),
+    }
+}
+
+#[derive(Serialize)]
+struct NotesVault {
+    path: Option<String>,
+    /// Obsidian vaults found in iCloud Drive (macOS)
+    suggestions: Vec<String>,
+}
+
+#[tauri::command]
+fn notes_vault(app: tauri::AppHandle, state: State<AppState>) -> CmdResult<NotesVault> {
+    let path = state.o().db.get_setting(NOTES_VAULT_KEY).map_err(e)?.filter(|p| !p.is_empty());
+    let suggestions = app.path().home_dir().map(|h| chanote_core::notes::suggest_vaults(&h)).unwrap_or_default();
+    Ok(NotesVault { path, suggestions })
+}
+
+#[tauri::command]
+fn notes_vault_set(state: State<AppState>, path: String) -> CmdResult<()> {
+    if !path.is_empty() && !Path::new(&path).is_dir() {
+        return Err(format!("folder not found: {path}"));
+    }
+    state.o().db.set_setting(NOTES_VAULT_KEY, &path).map_err(e)
+}
+
+#[tauri::command]
+fn notes_list(state: State<AppState>) -> CmdResult<Vec<chanote_core::notes::NoteFile>> {
+    chanote_core::notes::list(&notes_root(&state)?).map_err(e)
+}
+
+#[tauri::command]
+fn notes_read(state: State<AppState>, path: String) -> CmdResult<chanote_core::notes::NoteText> {
+    chanote_core::notes::read(&notes_root(&state)?, &path).map_err(e)
+}
+
+#[tauri::command]
+fn notes_write(state: State<AppState>, path: String, text: String, expected_mtime: Option<i64>, stamp: String) -> CmdResult<i64> {
+    chanote_core::notes::write(&notes_root(&state)?, &path, &text, expected_mtime, &stamp).map_err(e)
+}
+
+#[tauri::command]
+fn notes_asset(state: State<AppState>, path: String) -> CmdResult<String> {
+    chanote_core::notes::asset_data_url(&notes_root(&state)?, &path).map_err(e)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -793,6 +847,12 @@ pub fn run() {
             sync_disable,
             sync_conflicts,
             sync_conflict_resolve,
+            notes_vault,
+            notes_vault_set,
+            notes_list,
+            notes_read,
+            notes_write,
+            notes_asset,
         ])
         .run(tauri::generate_context!())
         .expect("error while running chanote");

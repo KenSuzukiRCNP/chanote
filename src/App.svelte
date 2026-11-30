@@ -11,17 +11,29 @@
   import Lists from "./routes/Lists.svelte";
   import Settings from "./routes/Settings.svelte";
   import ProfilePicker from "./routes/ProfilePicker.svelte";
+  import Notes from "./routes/notes/Notes.svelte";
+  import NoteView from "./routes/notes/NoteView.svelte";
+  import Compare from "./routes/notes/Compare.svelte";
+  import Proposals from "./routes/notes/Proposals.svelte";
+  import { loadNotes } from "$lib/notes/store.svelte";
   import type { ProfileInfo } from "$lib/types";
 
   // Tiny hash router: #/  #/new  #/edit/12  #/stats  #/lists  #/settings
+  //   procedure notes: #/notes  #/note/<file>[/<anchor>]  #/compare[/<a>[/<b>]]  #/proposals[/<file>]
   let hash = $state(location.hash || "#/");
-  const route = $derived.by(() => {
+  type Route = { name: string; id: number | null; a?: string; b?: string | null };
+  const route = $derived.by((): Route => {
     const p = hash.replace(/^#/, "").split("/").filter(Boolean);
     if (p[0] === "new") return { name: "editor", id: null as number | null };
     if (p[0] === "edit") return { name: "editor", id: Number(p[1]) };
     if (p[0] === "stats") return { name: "stats", id: null };
     if (p[0] === "lists") return { name: "lists", id: null };
     if (p[0] === "settings") return { name: "settings", id: null };
+    const dec = (x?: string) => (x ? decodeURIComponent(x) : "");
+    if (p[0] === "notes") return { name: "notes", id: null };
+    if (p[0] === "note") return { name: "note", id: null, a: dec(p[1]), b: dec(p[2]) || null };
+    if (p[0] === "compare") return { name: "compare", id: null, a: dec(p[1]), b: dec(p[2]) };
+    if (p[0] === "proposals") return { name: "proposals", id: null, a: dec(p[1]) };
     return { name: "home", id: null };
   });
 
@@ -70,14 +82,17 @@
       await loadVocab();
       ready = true;
       void startAutoSync();
+      if (!info.mobile) void loadNotes();
     } catch (e) {
       error = String(e);
     }
   }
 
-  const nav = [
+  const NOTE_ROUTES = ["notes", "note", "compare", "proposals"];
+  const nav: { href: string; key: string; match: string; desktop?: boolean }[] = [
     { href: "#/", key: "nav.home", match: "home" },
     { href: "#/stats", key: "nav.stats", match: "stats" },
+    { href: "#/notes", key: "nav.notes", match: "notes", desktop: true },
     { href: "#/lists", key: "nav.lists", match: "lists" },
     { href: "#/settings", key: "nav.settings", match: "settings" },
   ];
@@ -91,11 +106,11 @@
   <aside class="hidden md:flex w-44 shrink-0 border-r border-line bg-white/60 flex-col p-3 gap-1">
     <div class="px-2 py-2 mb-2 font-semibold tracking-wide text-matcha-deep">{t("app.name")}</div>
     <a href="#/new" class="btn btn-primary justify-center mb-3">{t("nav.new")}</a>
-    {#each nav as n}
+    {#each nav.filter((n) => !n.desktop || !platform.mobile) as n}
       <a
         href={n.href}
         class="px-2 py-1.5 rounded-md text-sm hover:bg-stone-100"
-        class:bg-stone-200={route.name === n.match}
+        class:bg-stone-200={route.name === n.match || (n.match === "notes" && NOTE_ROUTES.includes(route.name))}
       >{t(n.key)}</a>
     {/each}
     <div class="grow"></div>
@@ -154,12 +169,20 @@
       <Lists />
     {:else if route.name === "settings"}
       <Settings />
+    {:else if route.name === "notes"}
+      <Notes />
+    {:else if route.name === "note"}
+      {#key route.a}<NoteView file={route.a ?? ""} anchor={route.b ?? null} />{/key}
+    {:else if route.name === "compare"}
+      <Compare a={route.a ?? ""} b={route.b ?? ""} />
+    {:else if route.name === "proposals"}
+      <Proposals file={route.a ?? ""} />
     {/if}
   </main>
 
   <!-- phone: bottom tabs -->
   <nav class="md:hidden fixed bottom-0 inset-x-0 border-t border-line bg-white/95 backdrop-blur flex pb-[env(safe-area-inset-bottom)]">
-    {#each nav as n}
+    {#each nav.filter((n) => !n.desktop || !platform.mobile) as n}
       <a href={n.href} class="flex-1 text-center py-2 text-xs" class:text-matcha-deep={route.name === n.match} class:font-semibold={route.name === n.match} class:text-stone-500={route.name !== n.match}>{t(n.key)}</a>
     {/each}
   </nav>

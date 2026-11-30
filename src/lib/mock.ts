@@ -349,6 +349,8 @@ export async function invoke<T>(cmd: string, args: Record<string, unknown> = {})
     case "app_restart":
       location.reload();
       return undefined as T;
+    case "notes_vault": case "notes_vault_set": case "notes_list": case "notes_read": case "notes_write": case "notes_asset":
+      return (await import("./notes/mockVault")).mockNotes(cmd, args) as T;
     default:
       throw new Error(`mock: unknown command ${cmd}`);
   }
