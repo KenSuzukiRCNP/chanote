@@ -70,7 +70,7 @@
     return term(get(k)) || k;
   }
 
-  const axes = ["temae", "alias", "hearth_group", "hearth", "tana", "tea", "katte", "room", "kinin", "host", "teacher", "place", "my_role", "year", "form", "event_kind", "practice", "session_my_role"];
+  const axes = ["temae", "alias", "hearth_group", "hearth", "tana", "tea", "katte", "ro_kiri", "room", "kinin", "host", "teacher", "place", "my_role", "year", "form", "event_kind", "practice", "session_my_role"];
 
   const since = $derived.by(() => {
     if (period === "all") return null;

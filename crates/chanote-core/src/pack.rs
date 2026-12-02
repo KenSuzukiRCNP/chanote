@@ -87,6 +87,10 @@ pub struct PackTemae {
     pub alias_of: Option<String>,
     #[serde(default)]
     pub modifiers: Option<AxisValues>,
+    #[serde(default)]
+    pub tana_from: Option<Vec<String>>,
+    #[serde(default)]
+    pub tana_switch: bool,
 }
 
 impl Pack {
@@ -110,6 +114,14 @@ impl Pack {
             if let Some(c) = &t.category {
                 if !cat_ids.contains(c.as_str()) {
                     return Err(Error::Pack(format!("{}: category {} not defined", t.id, c)));
+                }
+            }
+        }
+        let tana_ids: std::collections::HashSet<&str> = self.tana.iter().map(|t| t.id.as_str()).collect();
+        for t in &self.temae {
+            for x in t.tana_from.iter().flatten() {
+                if !tana_ids.contains(x.strip_prefix("tana.").unwrap_or(x)) {
+                    return Err(Error::Pack(format!("{}: tana_from {} not in pack", t.id, x)));
                 }
             }
         }
@@ -182,6 +194,10 @@ impl Pack {
                 defaults: self.axes(&t.defaults),
                 alias_of: t.alias_of.as_ref().map(|a| self.temae_id(a)),
                 modifiers: self.axes(&t.modifiers),
+                tana_from: t.tana_from.as_ref().map(|v| {
+                    v.iter().map(|x| self.tana_id(x.strip_prefix("tana.").unwrap_or(x))).collect()
+                }),
+                tana_switch: if t.tana_switch { Some(true) } else { None },
             };
             out.push(mk(
                 self.temae_id(&t.id), "temae", &t.ja, &t.romaji, &t.en,
@@ -240,6 +256,19 @@ impl Db {
             if let Some(existing) = self.vocab_get(&v.id)? {
                 let pinned = existing.meta.as_ref().and_then(|m| m.get("pinned")).and_then(|x| x.as_bool()) == Some(true);
                 if pinned {
+                    // the user's edits win, but structural keys follow the pack
+                    let mut keep = existing.clone();
+                    if let (Some(dst), Some(src)) = (keep.meta.as_mut().and_then(|m| m.as_object_mut()), v.meta.as_ref().and_then(|m| m.as_object())) {
+                        for k in ["tana_from", "tana_switch"] {
+                            match src.get(k) {
+                                Some(x) => { dst.insert(k.into(), x.clone()); }
+                                None => { dst.remove(k); }
+                            }
+                        }
+                    }
+                    if keep != existing {
+                        self.vocab_upsert(&keep)?;
+                    }
                     continue;
                 }
             }

@@ -72,8 +72,10 @@ kept. Records link to the matching note. Desktop only; format in [docs/notes-for
 
 ## Which school?
 
-The built-in list of procedures is **Urasenke** (平点前, 小習十六ヶ条, 炭手前, 茶箱, 四ヶ伝,
-奥伝, 七事式 …). It is data, not code, so if you study another school you can already
+The built-in list of procedures is **Urasenke**, arranged as in the textbook series
+『裏千家茶道 点前教則』 (平点前, 炭手前, 棚, 立礼, 小習事, 応用点前, 茶箱, 長板, 台子, then 四ヶ伝,
+奥伝, 七事式 …); 中置・大炉, 逆勝手 and 隅炉・向切・台目切 are recorded as hearth, orientation and
+hearth-cut values. It is data, not code, so if you study another school you can already
 rename, hide and add procedures in the list editor and keep a perfectly good diary.
 
 Proper support for other schools — Omotesenke, Mushakōji-senke, Edo-senke, Enshū and

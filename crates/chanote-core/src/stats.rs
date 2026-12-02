@@ -148,6 +148,7 @@ pub const CROSS_AXES: &[(&str, &str)] = &[
     ("katte", "t.katte"),
     ("room", "t.room"),
     ("kinin", "t.kinin"),
+    ("ro_kiri", "t.ro_kiri"),
     ("host", "t.host_id"),
     ("teacher", "COALESCE(t.teacher_id, (SELECT sp.person_id FROM session_person sp WHERE sp.session_id = s.id AND sp.role = 'teacher' ORDER BY sp.ord LIMIT 1))"),
     ("place", "s.place_id"),

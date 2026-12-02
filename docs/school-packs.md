@@ -51,6 +51,26 @@ event_kinds:
   - { id: hatsugama, form: chakai, ja: 初釜,       romaji: hatsugama }
 ```
 
+### Procedures done with a shelf
+
+A procedure that is done with particular shelves lists them in `tana_from` (tana ids;
+a group id includes its children). The record's shelf is then chosen from those, and a
+basic procedure marked `tana_switch: true` (平点前) recorded with one of them is stored as
+that procedure instead — so 長板総荘 is counted as 長板総荘, not as 平点前 with a shelf.
+
+```yaml
+  - id: hiradate
+    ja: 平点前
+    category: hira
+    defaults: { tana: "-" }
+    tana_switch: true
+  - id: nagaita-so
+    ja: 長板総荘
+    category: nagaita
+    defaults: { tana: nagaita.so }
+    tana_from: [nagaita.so, nagaita]
+```
+
 ### Ids in the app
 
 Inside the app, ids are scoped by pack: `hiradate` in `omotesenke.yaml` becomes

@@ -43,6 +43,13 @@ pub struct TemaeMeta {
     pub alias_of: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modifiers: Option<AxisValues>,
+    /// Shelves this procedure is done with (tana ids; a group includes its children).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tana_from: Option<Vec<String>>,
+    /// A basic procedure (平点前): recorded with a shelf from another procedure's
+    /// `tana_from`, it is stored as that procedure.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tana_switch: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -202,6 +209,10 @@ pub struct Temae {
     pub tana_id: Option<String>,
     pub tana_free: Option<String>,
     pub kinin: Option<String>,
+    /// How the sunken hearth is cut (炉の切り方): yojohan (四畳半切) | sumiro (隅炉) |
+    /// mukogiri (向切) | daimegiri (台目切) | "?". Only for 炉; with 勝手 it gives the 八炉.
+    #[serde(default)]
+    pub ro_kiri: Option<String>,
     pub note: Option<String>,
     #[serde(default)]
     pub persons: Vec<TemaePerson>,

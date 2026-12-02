@@ -4,7 +4,7 @@
   import { onMount } from "svelte";
   import { api } from "$lib/api";
   import { t, term, axisLabel } from "$lib/i18n.svelte";
-  import { active, ranked, get, teachers, vocab, eventKinds } from "$lib/vocab.svelte";
+  import { active, ranked, get, teachers, vocab, eventKinds, mainTemae, tanaChoices, switchForTana, isTanaSwitcher, procedureForTana } from "$lib/vocab.svelte";
   import { setDraft, takeDraft } from "$lib/draft.svelte";
   import { syncSoon } from "$lib/sync.svelte";
   import { emptySession, emptyTemae, UNKNOWN, NONE, SESSION_FORMS, MY_ROLES, ROSTER_ROLES } from "$lib/types";
@@ -72,6 +72,15 @@
     const r = await api.resolveTemae(chosen);
     tm.temae_id = r.temae_id;
     tm.temae_alias_id = r.temae_alias_id;
+    // shelf: a shelf procedure keeps only a shelf it is done with; 平点前 drops a shelf that
+    // belongs to a shelf procedure (otherwise saving would turn it back into that procedure)
+    const choices = tanaChoices(r.temae_id);
+    if (choices) {
+      if (!tm.tana_id || !choices.some((x) => x.id === tm.tana_id)) tm.tana_id = r.axes.tana ?? null;
+    } else if (isTanaSwitcher(r.temae_id) && procedureForTana(tm.tana_id)) {
+      tm.tana_id = r.axes.tana ?? null;
+    }
+    switched[s.temae.indexOf(tm)] = null;
     // prefill axes only where the user hasn't set anything yet
     if (r.axes.tea && !tm.tea) tm.tea = r.axes.tea;
     if (r.axes.tana && !tm.tana_id) tm.tana_id = r.axes.tana;
@@ -82,6 +91,28 @@
     if (!tm.katte) tm.katte = "jun";
     if (r.axes.tsukimono && tm.tsukimono.length === 0) tm.tsukimono = [...r.axes.tsukimono];
     if (!tm.hearth) tm.hearth = seasonHearth(s.date);
+    setHearth(tm, tm.hearth);
+  }
+
+  const choicesFor = (tm: Temae) => tanaChoices(mainTemae(tm.temae_id, tm.temae_alias_id));
+
+  /** Shelf chosen: 平点前 with a shelf of a shelf procedure becomes that procedure. */
+  let switched = $state<Record<number, string | null>>({});
+  function setTana(tm: Temae, tanaId: string | null) {
+    tm.tana_id = tanaId;
+    const sw = switchForTana(tm.temae_id, tm.temae_alias_id, tanaId);
+    if (sw) {
+      tm.temae_id = sw.temae_id;
+      tm.temae_alias_id = sw.temae_alias_id;
+      switched[s.temae.indexOf(tm)] = term(get(sw.temae_alias_id ?? sw.temae_id));
+    }
+  }
+
+  /** 炉 → 炉の切り方 (default 四畳半切); other hearths have none. */
+  function setHearth(tm: Temae, h: string | null) {
+    tm.hearth = h;
+    if (h && RO_HEARTHS.includes(h)) { if (!tm.ro_kiri) tm.ro_kiri = "yojohan"; }
+    else if (h && h !== UNKNOWN) tm.ro_kiri = null;
   }
 
   function seasonHearth(date: string | null): string | null {
@@ -202,6 +233,8 @@
 
   const teas = ["koicha", "usucha", "tsuzuki", NONE, UNKNOWN];
   const kattes = ["jun", "gyaku", UNKNOWN];
+  const roKiris = ["yojohan", "sumiro", "mukogiri", "daimegiri", UNKNOWN];
+  const RO_HEARTHS = ["ro", "tsurigama", "sukigi"];
   const rooms = ["koma", "yojohan", "hiroma", UNKNOWN];
   const kinins = [NONE, "kinindate", "kiyotsugu"];
 </script>
@@ -333,23 +366,31 @@
       {#if open[i]}
         <div class="grid grid-cols-2 md:grid-cols-4 gap-2 pt-2 border-t border-line">
           <label><div class="label">{t("temae.hearth")}</div>
-            <select class="field" bind:value={tm.hearth}>
-              <option value={null}>—</option>
+            <select class="field" value={tm.hearth} onchange={(e) => setHearth(tm, e.currentTarget.value || null)}>
+              <option value="">—</option>
               {#each hearths as h}<option value={h.id.replace("hearth.", "")}>{term(h)}</option>{/each}
               <option value={UNKNOWN}>{t("value.unknown")}</option>
             </select></label>
+          {#if tm.hearth && RO_HEARTHS.includes(tm.hearth)}
+            <label><div class="label">{t("temae.roKiri")}</div>
+              <select class="field" bind:value={tm.ro_kiri}>
+                {#each roKiris as x}<option value={x}>{axisLabel("ro_kiri", x)}</option>{/each}
+              </select></label>
+          {/if}
           <label><div class="label">{t("temae.tea")}</div>
             <select class="field" bind:value={tm.tea}>
               <option value={null}>—</option>
               {#each teas as x}<option value={x}>{axisLabel("tea", x)}</option>{/each}
             </select></label>
           <label><div class="label">{t("temae.tana")}</div>
-            <select class="field" bind:value={tm.tana_id}>
-              <option value={null}>—</option>
-              <option value={NONE}>{axisLabel("tana", NONE)}</option>
+            <select class="field" value={tm.tana_id ?? ""} onchange={(e) => setTana(tm, e.currentTarget.value || null)}>
+              <option value="">—</option>
+              {#if !choicesFor(tm)}<option value={NONE}>{axisLabel("tana", NONE)}</option>{/if}
               <option value={UNKNOWN}>{t("value.unknown")}</option>
-              {#each tanas as x}<option value={x.id}>{x.parent_id ? "　" : ""}{term(x)}</option>{/each}
-            </select></label>
+              {#each choicesFor(tm) ?? tanas as x}<option value={x.id}>{x.parent_id && !choicesFor(tm) ? "　" : ""}{term(x)}</option>{/each}
+            </select>
+            {#if switched[i]}<div class="text-[11px] text-matcha-deep mt-0.5">{t("temae.switchedTo", { name: switched[i] ?? "" })}</div>{/if}
+          </label>
           <label><div class="label">{t("temae.katte")}</div>
             <select class="field" bind:value={tm.katte}>
               <option value={null}>—</option>

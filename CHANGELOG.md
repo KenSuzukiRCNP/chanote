@@ -16,6 +16,45 @@ one-paragraph English summary; the details are in Japanese.
 - 統計の期間の任意指定、CSV の列選択
 - 流派パック(裏千家以外)の追加 ── [docs/school-packs.md](docs/school-packs.md) 参照
 
+## [0.8.0] - 2026-12-02
+
+**Summary.** The list of procedures now follows the 淡交社『裏千家茶道 点前教則』series
+(入門 → 薄茶・濃茶 → 炭 → 棚 → 立礼 → 小習事 → 応用 → 茶箱 → 長板 → 台子, then 四ヶ伝・奥伝・
+七事式). Procedures done with a shelf, long board or daisu — 棚点前, 長板総荘, 長板二つ置,
+台子点前, 立礼, 和親棚, 座礼棚 — are procedures of their own, with their shelf filled in or
+chosen from their own shelves; 貴人点, 貴人清次 and 続き薄茶 are no longer counted as 平点前.
+Existing records are converted once. A new field records how the 炉 is cut (四畳半切, 隅炉,
+向切, 台目切; with 本勝手/逆勝手 the 八炉). Attachments are no longer photos only: PDF,
+documents, audio and video can be attached, opened in the system viewer, and marked as
+茶会記 (shown in the list and filterable).
+
+### 追加
+- **炉の切り方**(四畳半切・隅炉・向切・台目切): 炉・釣釜・透木のときに表示。新しい記録は四畳半切が既定。
+  勝手(本勝手/逆勝手)と合わせて八炉になります。クロス表の軸に「炉の切り方」。一覧には四畳半切以外と逆勝手を表示。
+- **棚・長板・台子の点前**: 「棚点前」(小棚・大棚)、「立礼」(点茶盤・春秋棚)、「長板総荘」「長板二つ置」、
+  「台子点前」(竹台子・及台子 など)、応用点前の「和親棚」「座礼棚」を独立した点前にしました。
+  それぞれ 薄茶点前/濃茶点前 の呼び名付き。棚の欄は、その点前で使う棚だけから選びます(長板総荘などは自動)。
+  平点前を選んだあとで棚の欄に長板総荘などを選ぶと、その点前に切り替わります。
+- **添付の種類を拡大**: PDF・Word/Pages・Excel/Numbers・テキスト・音声・動画も添付できます。
+  写真はサムネイル、それ以外は一覧(Mac では PDF などの1頁目をサムネイルに)。「開く」で既定のアプリ(プレビューなど)。
+  iPhone では PDF・画像・音声・動画をアプリ内で表示。iPhone では「写真」と「ファイル」の2つのボタン。
+  100MB を超えるファイルは注意を表示。ファイルは同期フォルダを経由して他の端末にも届きます。
+- **茶会記の印**: 添付に「茶会記」の印。印の付いた記録は一覧に 📄、絞り込みに「茶会記あり」。
+- 裏千家パック: 及台子・点茶盤・春秋棚・和親棚・座礼棚(棚の一覧)、初炭所望・後炭所望(炭所望の呼び名)、
+  貴人清次濃茶付花月之式、貴人点/貴人清次の 薄茶点前・濃茶点前。
+
+### 変更
+- **点前一覧の構成と並び**を教則本に合わせました: 入門(盆略点前・千歳盆点前)/平点前(運び)/炭手前/棚/立礼/
+  小習事/応用点前(続き薄茶・流し点・名水点・季節の点前・和親棚・座礼棚)/茶箱/長板/台子/四ヶ伝/奥伝/七事式。
+  名前も教則本の表記に(卯の花点前・和敬点前・色紙点前、七事式は「…之式」)。
+- **貴人点・貴人清次・続き薄茶**は平点前の呼び名ではなく、それぞれ独立した点前として数えます。
+- 勝手の「順勝手」の表示を「本勝手」に。
+- **既存の記録の変換**(初回起動時に1回): 平点前で棚が長板総荘・台子・小棚などの記録はその点前に、
+  平点前の 貴人点・貴人清次・続き薄茶 はそれぞれの点前に、炉の記録で切り方が未入力のものは四畳半切に。
+  平点前に棚を付けた自分の呼び名(例:「長板濃茶」)も、その棚の点前の呼び名に移ります。
+  変換は各端末で同じ規則で行うので同期で食い違いません。古い版の端末から届いた記録や、古い JSON の読み込みにも同じ変換をかけます。
+- データベースはマイグレーション 006(炉の切り方・添付の印)。書き出しは `schema_version: 4`。CSV に `ro_kiri` 列。
+
 ## [0.7.0] - 2026-12-01
 
 **Summary.** Procedure notes get editing. The top of a note and of the comparison now stays
@@ -281,7 +320,12 @@ release builds for macOS, Windows and Linux.
   ホバーで表示。名前は日本語かアルファベットのどちらか一方だけでも登録できます。
 - アプリアイコン、macOS(Apple Silicon / Intel)・Windows・Linux 向けの配布ビルド。
 
-[Unreleased]: https://github.com/KenSuzukiRCNP/chanote/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/KenSuzukiRCNP/chanote/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/KenSuzukiRCNP/chanote/releases/tag/v0.8.0
+[0.7.0]: https://github.com/KenSuzukiRCNP/chanote/releases/tag/v0.7.0
+[0.6.2]: https://github.com/KenSuzukiRCNP/chanote/releases/tag/v0.6.2
+[0.6.1]: https://github.com/KenSuzukiRCNP/chanote/releases/tag/v0.6.1
+[0.6.0]: https://github.com/KenSuzukiRCNP/chanote/releases/tag/v0.6.0
 [0.5.1]: https://github.com/KenSuzukiRCNP/chanote/releases/tag/v0.5.1
 [0.5.0]: https://github.com/KenSuzukiRCNP/chanote/releases/tag/v0.5.0
 [0.4.0]: https://github.com/KenSuzukiRCNP/chanote/releases/tag/v0.4.0

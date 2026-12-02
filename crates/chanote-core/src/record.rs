@@ -33,6 +33,9 @@ pub struct SessionFilter {
     /// Some(true) = lessons only, Some(false) = real events only
     #[serde(default)]
     pub practice: Option<bool>,
+    /// only sessions with an attachment carrying this mark (e.g. "chakaiki")
+    #[serde(default)]
+    pub attachment_tag: Option<String>,
 }
 
 impl SessionFilter {
@@ -83,6 +86,10 @@ impl Db {
         if let Some(x) = &f.form { sql.push_str(" AND s.form = ?"); args.push(Box::new(x.clone())); }
         if let Some(x) = &f.event_kind { sql.push_str(" AND s.event_kind = ?"); args.push(Box::new(x.clone())); }
         if let Some(x) = f.practice { sql.push_str(" AND s.practice = ?"); args.push(Box::new(x as i64)); }
+        if let Some(x) = &f.attachment_tag {
+            sql.push_str(" AND EXISTS (SELECT 1 FROM attachment a WHERE a.session_id = s.id AND a.tag = ?)");
+            args.push(Box::new(x.clone()));
+        }
         if let Some(x) = &f.teacher_id {
             sql.push_str(" AND (EXISTS (SELECT 1 FROM session_person sp WHERE sp.session_id = s.id AND sp.role = 'teacher' AND sp.person_id = ?)
                               OR EXISTS (SELECT 1 FROM temae t WHERE t.session_id = s.id AND t.teacher_id = ?))");
@@ -192,7 +199,7 @@ impl Db {
 
         let mut st = conn.prepare(
             "SELECT id, time, temae_id, temae_alias_id, temae_free, host_id, host_free, teacher_id,
-                    my_role, my_role_note, my_seat, hearth, katte, room, tea, tana_id, tana_free, kinin, note
+                    my_role, my_role_note, my_seat, hearth, katte, room, tea, tana_id, tana_free, kinin, note, ro_kiri
              FROM temae WHERE session_id = ?1 ORDER BY ord, id",
         )?;
         let mut temae: Vec<Temae> = st
@@ -217,6 +224,7 @@ impl Db {
                     tana_free: r.get(16)?,
                     kinin: r.get(17)?,
                     note: r.get(18)?,
+                    ro_kiri: r.get(19)?,
                     persons: vec![],
                     tsukimono: vec![],
                     tools: vec![],
@@ -262,6 +270,10 @@ impl Db {
     /// Returns the session id.
     pub fn session_save(&self, s: &Session) -> Result<i64> {
         validate(s)?;
+        // shelf procedures, 炉の切り方 default (rules.rs) — applies to edits, imports and sync
+        let mut normalized = s.clone();
+        self.normalize_session(&mut normalized)?;
+        let s = &normalized;
         let mut conn = self.conn();
         let tx = conn.transaction()?;
         let id = match s.id {
@@ -361,12 +373,12 @@ fn insert_temae(tx: &Transaction, session_id: i64, ord: i64, t: &Temae) -> Resul
     tx.execute(
         "INSERT INTO temae (session_id, ord, time, temae_id, temae_alias_id, temae_free, host_id, host_free,
                             teacher_id, my_role, my_role_note, my_seat, hearth, katte, room, tea,
-                            tana_id, tana_free, kinin, note)
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20)",
+                            tana_id, tana_free, kinin, note, ro_kiri)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21)",
         params![
             session_id, ord, t.time, t.temae_id, t.temae_alias_id, t.temae_free, t.host_id, t.host_free,
             t.teacher_id, t.my_role, t.my_role_note, t.my_seat, t.hearth, t.katte, t.room, t.tea,
-            t.tana_id, t.tana_free, t.kinin, t.note
+            t.tana_id, t.tana_free, t.kinin, t.note, t.ro_kiri
         ],
     )?;
     let tid = tx.last_insert_rowid();

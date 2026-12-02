@@ -114,3 +114,55 @@ export function packName(v: Vocab): string | null {
 export function eventKinds(form: string): Vocab[] {
   return active("event-kind").filter((v) => (v.meta as { form?: string } | null)?.form === form);
 }
+
+// ---- shelf procedures (mirrors crates/chanote-core/src/rules.rs) -------------------
+
+interface TemaeMetaLite { alias_of?: string; modifiers?: Record<string, unknown>; tana_from?: string[]; tana_switch?: boolean }
+const tmeta = (id: string | null | undefined): TemaeMetaLite => ((id ? vocab.byId[id]?.meta : null) ?? {}) as TemaeMetaLite;
+
+/** The main procedure of a record (alias resolved). */
+export function mainTemae(temaeId: string | null, aliasId: string | null): string | null {
+  return tmeta(aliasId).alias_of ?? temaeId;
+}
+
+/** Shelves allowed for a procedure, or null when any shelf may be chosen. */
+export function tanaChoices(mainId: string | null): Vocab[] | null {
+  const from = tmeta(mainId).tana_from;
+  if (!from?.length) return null;
+  const all = active("tana");
+  return all.filter((t) => from.includes(t.id) || (t.parent_id != null && from.includes(t.parent_id)));
+}
+
+/** The shelf procedure a shelf belongs to (exact match first, then its group). */
+export function procedureForTana(tanaId: string | null): string | null {
+  if (!tanaId || tanaId === "-" || tanaId === "?") return null;
+  const temae = vocab.byKind["temae"] ?? [];
+  const find = (id: string) => temae.find((v) => (tmeta(v.id).tana_from ?? []).includes(id))?.id ?? null;
+  return find(tanaId) ?? (vocab.byId[tanaId]?.parent_id ? find(vocab.byId[tanaId].parent_id!) : null);
+}
+
+export function isTanaSwitcher(mainId: string | null): boolean {
+  return !!tmeta(mainId).tana_switch;
+}
+
+/**
+ * 平点前 (or its 薄茶/濃茶 alias) recorded with a shelf that belongs to a shelf procedure →
+ * that procedure and its matching alias. Returns null when nothing changes.
+ */
+export function switchForTana(temaeId: string | null, aliasId: string | null, tanaId: string | null): { temae_id: string; temae_alias_id: string | null } | null {
+  if (!isTanaSwitcher(temaeId)) return null;
+  const target = procedureForTana(tanaId);
+  if (!target) return null;
+  let alias: string | null = null;
+  if (aliasId) {
+    const m = tmeta(aliasId);
+    const keys = Object.keys(m.modifiers ?? {}).filter((k) => (m.modifiers as Record<string, unknown>)[k] != null);
+    if (keys.some((k) => k !== "tea")) return null; // 貴人点 etc. stay
+    const tea = (m.modifiers as { tea?: string } | undefined)?.tea;
+    alias = tea ? ((vocab.byKind["temae"] ?? []).find((v) => {
+      const mm = tmeta(v.id);
+      return v.origin.startsWith("pack:") && mm.alias_of === target && Object.keys(mm.modifiers ?? {}).length === 1 && (mm.modifiers as { tea?: string })?.tea === tea;
+    })?.id ?? null) : null;
+  }
+  return { temae_id: target, temae_alias_id: alias };
+}

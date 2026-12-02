@@ -5,6 +5,7 @@
 //! - `pack`   : school packs (packs/*.yaml) → `vocab` rows
 //! - `vocab`  : vocabulary queries
 //! - `record` : sessions and temae (CRUD)
+//! - `rules`  : normalization on save (shelf procedures, 炉の切り方)
 //! - `stats`  : aggregations for the statistics screens
 //! - `ranking`: recency-weighted usage scores for pick lists
 //! - `export` : JSON / CSV export
@@ -26,6 +27,7 @@ pub mod notes;
 pub mod pack;
 pub mod ranking;
 pub mod record;
+pub mod rules;
 pub mod stats;
 pub mod sync;
 pub mod vocab;

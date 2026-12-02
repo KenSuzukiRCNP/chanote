@@ -100,6 +100,8 @@ export const api = {
     invoke<Attachment[]>("attachment_add", { sessionId, paths }),
   attachmentList: (sessionId: number) => invoke<Attachment[]>("attachment_list", { sessionId }),
   attachmentThumb: (id: number) => invoke<string | null>("attachment_thumb", { id }),
+  attachmentTag: (id: number, tag: string | null) => invoke<void>("attachment_tag", { id, tag }),
+  attachmentTagged: (tag: string) => invoke<number[]>("attachment_tagged", { tag }),
   attachmentCaption: (id: number, caption: string | null) =>
     invoke<void>("attachment_caption", { id, caption }),
   attachmentDelete: (id: number) => invoke<void>("attachment_delete", { id }),

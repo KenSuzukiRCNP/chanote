@@ -7,7 +7,7 @@ import sample from "../../samples/sample-data.json";
 const attachments: Attachment[] = [];
 const profiles = { profiles: [{ id: "default", name: "Me" }, { id: "anna", name: "Anna" }], current: "default", ask_on_start: false };
 let nextAtt = 1;
-const AXES = ["temae", "alias", "hearth", "hearth_group", "tana", "tea", "katte", "room", "kinin", "host", "teacher", "place", "my_role", "year", "form", "event_kind", "practice", "session_my_role"];
+const AXES = ["temae", "alias", "hearth", "hearth_group", "tana", "tea", "katte", "room", "kinin", "host", "teacher", "place", "my_role", "year", "form", "event_kind", "practice", "session_my_role", "ro_kiri"];
 function hg(h: string | null) { return h === "ro" || h === "dairo" || h === "tsurigama" || h === "sukigi" ? "ro" : h === "furo" || h === "nakaoki" ? "furo" : "other"; }
 function rg(r: string | null) { return r === "teishu" ? "host" : r == null || r === "-" ? "absent" : "other"; }
 // 1x1 grey png
@@ -164,6 +164,7 @@ export async function invoke<T>(cmd: string, args: Record<string, unknown> = {})
         .filter((s) => (!f.since || (s.date ?? "") >= f.since) && (!f.until || (s.date ?? "") <= f.until))
         .filter((s) => !f.place_id || s.place_id === f.place_id)
         .filter((s) => !f.form || s.form === f.form)
+        .filter((s) => !f.attachment_tag || attachments.some((a) => a.session_id === s.id && a.tag === f.attachment_tag))
         .filter((s) => f.practice == null || s.practice === f.practice)
         .filter((s) => !f.event_kind || s.event_kind === f.event_kind)
         .filter((s) => !f.teacher_id || s.persons.some((p) => p.role === "teacher" && p.person_id === f.teacher_id) || s.temae.some((t) => t.teacher_id === f.teacher_id))
@@ -297,7 +298,7 @@ export async function invoke<T>(cmd: string, args: Record<string, unknown> = {})
           case "host": return t.host_id; case "teacher": return t.teacher_id ?? s.persons.find((p) => p.role === "teacher")?.person_id ?? null;
           case "place": return s.place_id; case "my_role": return t.my_role; case "year": return s.date?.slice(0, 4) ?? null;
           case "form": return s.form; case "event_kind": return s.event_kind; case "practice": return s.practice ? "practice" : "real";
-          case "session_my_role": return s.my_role; default: return null;
+          case "session_my_role": return s.my_role; case "ro_kiri": return t.ro_kiri ?? null; default: return null;
         }
       };
       const cube = new Map<string, CrossCell>();
@@ -335,6 +336,12 @@ export async function invoke<T>(cmd: string, args: Record<string, unknown> = {})
     }
     case "attachment_path":
       return null as T;
+    case "attachment_tag": {
+      const a = attachments.find((x) => x.id === args.id); if (a) a.tag = (args.tag as string | null) ?? null;
+      return undefined as T;
+    }
+    case "attachment_tagged":
+      return [...new Set(attachments.filter((a) => a.tag === args.tag && a.session_id != null).map((a) => a.session_id as number))] as T;
     case "attachment_counts": {
       const m = new Map<number, number>();
       for (const a of attachments) if (a.session_id != null) m.set(a.session_id, (m.get(a.session_id) ?? 0) + 1);

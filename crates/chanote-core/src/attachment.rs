@@ -22,12 +22,20 @@ pub struct Attachment {
     pub path: String,
     pub caption: Option<String>,
     pub created_at: String,
+    /// a mark such as "chakaiki" (茶会記)
+    #[serde(default)]
+    pub tag: Option<String>,
+    /// file size in bytes (filled by the app layer when listing)
+    #[serde(default)]
+    pub size: Option<u64>,
 }
 
 fn row(r: &rusqlite::Row) -> rusqlite::Result<Attachment> {
     Ok(Attachment {
         id: r.get(0)?,
         uid: r.get(6)?,
+        tag: r.get(7)?,
+        size: None,
         session_id: r.get(1)?,
         temae_id: r.get(2)?,
         path: r.get(3)?,
@@ -36,7 +44,7 @@ fn row(r: &rusqlite::Row) -> rusqlite::Result<Attachment> {
     })
 }
 
-const COLS: &str = "id, session_id, temae_id, path, caption, created_at, uid";
+const COLS: &str = "id, session_id, temae_id, path, caption, created_at, uid, tag";
 
 impl Db {
     /// Copy `src` into the data dir, create a thumbnail, and record it on `session_id`.
@@ -109,6 +117,20 @@ impl Db {
         Ok(())
     }
 
+    pub fn attachment_set_tag(&self, id: i64, tag: Option<&str>) -> Result<()> {
+        self.conn().execute("UPDATE attachment SET tag = ?2 WHERE id = ?1", params![id, tag])?;
+        self.sync_note_attachment(id)?;
+        Ok(())
+    }
+
+    /// Sessions with at least one attachment carrying `tag`.
+    pub fn attachment_tagged(&self, tag: &str) -> Result<Vec<i64>> {
+        let conn = self.conn();
+        let mut st = conn.prepare("SELECT DISTINCT session_id FROM attachment WHERE tag = ?1 AND session_id IS NOT NULL")?;
+        let rows = st.query_map([tag], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// Remove the row and its files.
     pub fn attachment_delete(&self, data_dir: &Path, id: i64) -> Result<()> {
         let Some(a) = self.attachment_get(id)? else { return Ok(()) };
@@ -157,15 +179,44 @@ pub fn open_oriented(path: &Path) -> Result<image::DynamicImage> {
     Ok(img)
 }
 
-/// Write a JPEG thumbnail (long side THUMB_MAX) for `src` at `thumb`.
+/// Write a JPEG thumbnail (long side THUMB_MAX) for `src` at `thumb`. Images are decoded
+/// directly; other files (PDF, documents, video) get a Quick Look thumbnail on macOS.
 pub fn make_thumbnail(src: &Path, thumb: &Path) -> Result<()> {
     if let Some(dir) = thumb.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    let img = open_oriented(src)?;
+    let img = match open_oriented(src) {
+        Ok(img) => img,
+        Err(e) => match quicklook_thumbnail(src, thumb) {
+            Some(img) => img,
+            None => return Err(e),
+        },
+    };
     let t = img.thumbnail(THUMB_MAX, THUMB_MAX);
     t.to_rgb8().save(thumb).map_err(|e| Error::Other(format!("thumbnail: {e}")))?;
     Ok(())
+}
+
+/// macOS: `qlmanage -t` renders the first page of a PDF etc. as PNG.
+fn quicklook_thumbnail(src: &Path, thumb: &Path) -> Option<image::DynamicImage> {
+    if !cfg!(target_os = "macos") {
+        return None;
+    }
+    let dir = thumb.parent()?.join(".ql");
+    std::fs::create_dir_all(&dir).ok()?;
+    let ok = std::process::Command::new("qlmanage")
+        .args(["-t", "-s", &THUMB_MAX.to_string(), "-o"])
+        .arg(&dir)
+        .arg(src)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .ok()?
+        .success();
+    let out = dir.join(format!("{}.png", src.file_name()?.to_string_lossy()));
+    let img = if ok { image::open(&out).ok() } else { None };
+    let _ = std::fs::remove_file(&out);
+    img
 }
 
 impl Db {

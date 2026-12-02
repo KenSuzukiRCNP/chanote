@@ -42,7 +42,15 @@ pub enum Op {
     SessionDel { uid: String },
     VocabPut { vocab: Vocab },
     VocabDel { id: String },
-    AttachmentPut { uid: String, session_uid: String, ext: String, caption: Option<String>, created_at: String },
+    AttachmentPut {
+        uid: String,
+        session_uid: String,
+        ext: String,
+        caption: Option<String>,
+        created_at: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tag: Option<String>,
+    },
     AttachmentDel { uid: String },
 }
 
@@ -305,18 +313,18 @@ impl Db {
     }
 
     fn sync_attachment_op(&self, id: i64) -> Result<Option<Op>> {
-        let row: Option<(Option<String>, Option<i64>, String, Option<String>, String)> = self
+        let row: Option<(Option<String>, Option<i64>, String, Option<String>, String, Option<String>)> = self
             .conn()
             .query_row(
-                "SELECT uid, session_id, path, caption, created_at FROM attachment WHERE id = ?1",
+                "SELECT uid, session_id, path, caption, created_at, tag FROM attachment WHERE id = ?1",
                 [id],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
             )
             .optional()?;
-        let Some((Some(uid), Some(sid), path, caption, created_at)) = row else { return Ok(None) };
+        let Some((Some(uid), Some(sid), path, caption, created_at, tag)) = row else { return Ok(None) };
         let Some(session_uid) = self.session_uid(sid)? else { return Ok(None) };
         let ext = Path::new(&path).extension().and_then(|e| e.to_str()).unwrap_or("jpg").to_ascii_lowercase();
-        Ok(Some(Op::AttachmentPut { uid, session_uid, ext, caption, created_at }))
+        Ok(Some(Op::AttachmentPut { uid, session_uid, ext, caption, created_at, tag }))
     }
 
     pub(crate) fn sync_note_attachment(&self, id: i64) -> Result<()> {
@@ -437,20 +445,20 @@ impl Db {
                     self.vocab_archive(id, true)?;
                 }
             }
-            Op::AttachmentPut { uid, session_uid, ext, caption, created_at } => {
+            Op::AttachmentPut { uid, session_uid, ext, caption, created_at, tag } => {
                 let existing: Option<i64> =
                     self.conn().query_row("SELECT id FROM attachment WHERE uid = ?1", [uid], |r| r.get(0)).optional()?;
                 match existing {
                     Some(id) => {
-                        self.conn().execute("UPDATE attachment SET caption = ?2 WHERE id = ?1", params![id, caption])?;
+                        self.conn().execute("UPDATE attachment SET caption = ?2, tag = ?3 WHERE id = ?1", params![id, caption, tag])?;
                     }
                     None => {
                         let sid = self
                             .session_id_by_uid(session_uid)?
                             .ok_or_else(|| Error::Other(format!("photo for unknown record {session_uid}")))?;
                         self.conn().execute(
-                            "INSERT INTO attachment (session_id, path, caption, created_at, uid) VALUES (?1, '', ?2, ?3, ?4)",
-                            params![sid, caption, created_at, uid],
+                            "INSERT INTO attachment (session_id, path, caption, created_at, uid, tag) VALUES (?1, '', ?2, ?3, ?4, ?5)",
+                            params![sid, caption, created_at, uid, tag],
                         )?;
                         let id = self.conn().last_insert_rowid();
                         self.sync_fetch_file(id, uid, ext, files, data_dir)?;
@@ -595,7 +603,9 @@ impl Db {
                 if self.session_id_by_uid(uid)?.is_some() {
                     continue;
                 }
-                if let Some(id) = local.remove(&crate::import::fingerprint(session)) {
+                let mut probe = session.clone();
+                self.normalize_session(&mut probe)?;
+                if let Some(id) = local.remove(&crate::import::fingerprint(&probe)) {
                     self.conn().execute("UPDATE session SET uid = ?2 WHERE id = ?1", params![id, uid])?;
                     n += 1;
                 }
@@ -858,10 +868,11 @@ impl Db {
                 Op::VocabDel { id } => {
                     let _ = self.vocab_delete(id);
                 }
-                Op::AttachmentPut { uid, caption, .. } => {
+                Op::AttachmentPut { uid, caption, tag, .. } => {
                     let aid: Option<i64> = self.conn().query_row("SELECT id FROM attachment WHERE uid = ?1", [uid], |r| r.get(0)).optional()?;
                     if let Some(aid) = aid {
                         self.attachment_set_caption(aid, caption.as_deref())?;
+                        self.attachment_set_tag(aid, tag.as_deref())?;
                     }
                 }
                 Op::AttachmentDel { uid } => {
@@ -1007,6 +1018,7 @@ mod tests {
         a.sync_create(folder.path(), "Ken", da.path(), "A").unwrap();
         let att = a.attachment_add(da.path(), sid, &src).unwrap();
         a.attachment_set_caption(att.id, Some("床")).unwrap();
+        a.attachment_set_tag(att.id, Some("chakaiki")).unwrap();
         a.sync_run(folder.path(), da.path()).unwrap();
         let id = list_diaries(folder.path()).unwrap()[0].id.clone();
 
@@ -1021,6 +1033,10 @@ mod tests {
         let list = b.attachment_list(s.id.unwrap()).unwrap();
         assert_eq!(list.len(), 1);
         assert_eq!(list[0].caption.as_deref(), Some("床"));
+        assert_eq!(list[0].tag.as_deref(), Some("chakaiki"));
+        assert_eq!(b.attachment_tagged("chakaiki").unwrap(), vec![s.id.unwrap()]);
+        let tagf = crate::record::SessionFilter { attachment_tag: Some("chakaiki".into()), ..Default::default() };
+        assert_eq!(b.session_search(&tagf, 10, 0).unwrap().len(), 1);
         assert_eq!(list[0].path, "");
 
         std::fs::rename(&hidden, &f).unwrap();

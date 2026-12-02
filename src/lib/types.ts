@@ -85,6 +85,8 @@ export interface Temae {
   tana_id: string | null;
   tana_free: string | null;
   kinin: string | null;
+  /** 炉の切り方: yojohan | sumiro | mukogiri | daimegiri | "?" (炉 only) */
+  ro_kiri?: string | null;
   note: string | null;
   persons: TemaePerson[];
   tsukimono: string[];
@@ -162,7 +164,7 @@ export function emptyTemae(): Temae {
     host_id: null, host_free: null, teacher_id: null,
     my_role: null, my_role_note: null, my_seat: null,
     hearth: null, katte: "jun", room: null, tea: null,
-    tana_id: null, tana_free: null, kinin: null, note: null,
+    tana_id: null, tana_free: null, kinin: null, ro_kiri: null, note: null,
     persons: [], tsukimono: [], tools: [],
   };
 }
@@ -237,6 +239,10 @@ export interface Attachment {
   path: string;
   caption: string | null;
   created_at: string;
+  uid?: string | null;
+  /** "chakaiki" = 茶会記 */
+  tag?: string | null;
+  size?: number | null;
 }
 
 export interface ImportReport {
@@ -263,6 +269,7 @@ export interface SessionFilter {
   form?: SessionForm | null;
   event_kind?: string | null;
   practice?: boolean | null;
+  attachment_tag?: string | null;
 }
 
 export interface ImportOptions {

@@ -279,7 +279,26 @@ fn percent_decode(s: &str) -> String {
 
 #[tauri::command]
 fn attachment_list(state: State<AppState>, session_id: i64) -> CmdResult<Vec<Attachment>> {
-    state.o().db.attachment_list(session_id).map_err(e)
+    let o = state.o();
+    let mut list = o.db.attachment_list(session_id).map_err(e)?;
+    for a in list.iter_mut() {
+        if !a.path.is_empty() {
+            a.size = std::fs::metadata(o.data_dir.join(&a.path)).ok().map(|m| m.len());
+        }
+    }
+    Ok(list)
+}
+
+/// Mark an attachment (e.g. "chakaiki" = 茶会記) or clear the mark.
+#[tauri::command]
+fn attachment_tag(state: State<AppState>, id: i64, tag: Option<String>) -> CmdResult<()> {
+    state.o().db.attachment_set_tag(id, tag.as_deref()).map_err(e)
+}
+
+/// Sessions that have an attachment with this mark (badges in the list).
+#[tauri::command]
+fn attachment_tagged(state: State<AppState>, tag: String) -> CmdResult<Vec<i64>> {
+    state.o().db.attachment_tagged(&tag).map_err(e)
 }
 
 #[tauri::command]
@@ -656,6 +675,8 @@ fn open_profile(root: &Path, profile: &str) -> Result<Open, Box<dyn std::error::
     let pack = Pack::from_yaml(URASENKE_YAML)?;
     db.pack_install(&pack)?;
     db.self_person_id()?;
+    // v0.8: shelf procedures and 炉の切り方 for records written before (no-op afterwards)
+    db.normalize_all()?;
     Ok(Open { profile: profile.to_string(), db, db_path, data_dir })
 }
 
@@ -839,6 +860,8 @@ pub fn run() {
             attachment_delete,
             attachment_path,
             attachment_counts,
+            attachment_tag,
+            attachment_tagged,
             attachment_rebuild_thumbs,
             sync_status,
             sync_choose_folder,

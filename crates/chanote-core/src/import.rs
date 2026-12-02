@@ -265,7 +265,21 @@ impl Db {
             let me = self.self_person_id()?;
             swap_self(&mut doc, x, &me, opts.original_self_name.as_deref().unwrap_or("(author)"));
         }
+        self.normalize_doc(&mut doc)?;
         Ok(doc)
+    }
+
+    /// Apply this database's record rules (rules.rs) to the file's records before comparing
+    /// them with existing ones, so a file written before v0.8 is still recognised as a
+    /// duplicate of what it already imported.
+    fn normalize_doc(&self, doc: &mut ExportDoc) -> Result<()> {
+        let rules = self.rules()?;
+        for s in doc.sessions.iter_mut() {
+            for t in s.temae.iter_mut() {
+                rules.normalize(t);
+            }
+        }
+        Ok(())
     }
 
     /// Inspect a file before importing: people in it, one row per session with a
@@ -342,7 +356,8 @@ impl Db {
     }
 
     pub fn import_json(&self, json: &str) -> Result<ImportReport> {
-        let doc = parse(json)?;
+        let mut doc = parse(json)?;
+        self.normalize_doc(&mut doc)?;
         self.import_doc(doc, None)
     }
 

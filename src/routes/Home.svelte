@@ -14,6 +14,7 @@
   let detail = $state<Record<number, Session>>({});
   let photos = $state<Record<number, number>>({});
   let thumbs = $state<Record<number, string>>({});
+  let chakaiki = $state<Record<number, boolean>>({});
   let showFilters = $state(homeFilterActive());
   let loading = $state(true);
   let personPick = $state("");
@@ -38,16 +39,20 @@
     const show = await api.settingGet("home_show_notes");
     if (show != null) homeFilter.showNotes = show === "1";
     for (const [sid, n] of await api.attachmentCounts()) photos[sid] = n;
+    for (const sid of await api.attachmentTagged("chakaiki")) chakaiki[sid] = true;
     for (const sid of Object.keys(photos).map(Number)) {
-      const [first] = await api.attachmentList(sid);
-      if (first) thumbs[sid] = (await api.attachmentThumb(first.id)) ?? "";
+      // list thumbnail: the first photo (or the first document with a preview)
+      for (const a of await api.attachmentList(sid)) {
+        const th = await api.attachmentThumb(a.id);
+        if (th) { thumbs[sid] = th; break; }
+      }
     }
   });
   // reload whenever the filter changes
   $effect(() => {
     void homeFilter.temaeSel; void homeFilter.myRoleOnly; void homeFilter.place_id; void homeFilter.teacher_id;
     void homeFilter.since; void homeFilter.until; void homeFilter.persons.length; void homeFilter.tools.length; void homeFilter.text;
-    void homeFilter.form; void homeFilter.practice; void sync.tick;
+    void homeFilter.form; void homeFilter.practice; void homeFilter.chakaiki; void sync.tick;
     detail = {};
     void load();
   });
@@ -117,6 +122,8 @@
         <option value="1">{t("stats.practiceFilter.practice")}</option>
         <option value="0">{t("stats.practiceFilter.real")}</option>
       </select>
+      <span></span>
+      <label class="flex items-center gap-1 whitespace-nowrap md:col-span-3"><input type="checkbox" bind:checked={homeFilter.chakaiki} />{t("home.withChakaiki")}</label>
       <span class="label mb-0">{t("session.place")}</span>
       <select class="field" bind:value={homeFilter.place_id}>
         <option value={null}>—</option>
@@ -187,7 +194,8 @@
           <span class="text-xs rounded px-1.5 py-0.5 bg-matcha/15 text-matcha-deep">{t("session.real")}</span>
         {/if}
         <span class="grow"></span>
-        {#if photos[r.id]}<span class="text-xs text-stone-400" title={t("photo.title")}>▣ {photos[r.id]}</span>{/if}
+        {#if chakaiki[r.id]}<span class="text-xs" title={t("attach.chakaiki")}>📄</span>{/if}
+        {#if photos[r.id]}<span class="text-xs text-stone-400" title={t("attach.title")}>▣ {photos[r.id]}</span>{/if}
         <span class="text-xs text-stone-400">{t("home.temaeCount", { n: r.temae_count })}</span>
       </div>
       <div class="flex gap-3">

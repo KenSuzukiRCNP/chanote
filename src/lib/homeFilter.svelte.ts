@@ -16,19 +16,21 @@ export const homeFilter = $state({
   form: "" as "" | SessionForm,
   /** "" any | "1" lessons | "0" real */
   practice: "" as "" | "1" | "0",
+  /** only records with a 茶会記 attached */
+  chakaiki: false,
   showNotes: false,
 });
 
 export function resetHomeFilter() {
   Object.assign(homeFilter, {
     temaeSel: "", myRoleOnly: false, place_id: null, teacher_id: null, since: "", until: "",
-    persons: [], tools: [], text: "", form: "", practice: "",
+    persons: [], tools: [], text: "", form: "", practice: "", chakaiki: false,
   });
 }
 
 export function homeFilterActive(): boolean {
   const f = homeFilter;
-  return !!(f.temaeSel || f.myRoleOnly || f.place_id || f.teacher_id || f.since || f.until || f.persons.length || f.tools.length || f.text.trim() || f.form || f.practice);
+  return !!(f.temaeSel || f.myRoleOnly || f.place_id || f.teacher_id || f.since || f.until || f.persons.length || f.tools.length || f.text.trim() || f.form || f.practice || f.chakaiki);
 }
 
 /** Build the backend filter; `expandCat` turns "cat:<id>" into the temae ids beneath it. */
@@ -49,5 +51,6 @@ export function toSessionFilter(expandCat: (catId: string) => string[]): Session
     text: f.text.trim() || null,
     form: f.form || null,
     practice: f.practice === "" ? null : f.practice === "1",
+    attachment_tag: f.chakaiki ? "chakaiki" : null,
   };
 }

@@ -35,6 +35,8 @@ pack.temae.forEach((t, i) => mk(tid(t.id), "temae", t, t.category ? cid(t.catego
   ...(t.defaults ? { defaults: axes(t.defaults) } : {}),
   ...(t.alias_of ? { alias_of: tid(t.alias_of) } : {}),
   ...(t.modifiers ? { modifiers: axes(t.modifiers) } : {}),
+  ...(t.tana_from ? { tana_from: t.tana_from.map(tanaId) } : {}),
+  ...(t.tana_switch ? { tana_switch: true } : {}),
 }));
 pack.tana.forEach((x, i) => mk(tanaId(x.id), "tana", x, x.parent ? tanaId(x.parent) : null, i));
 pack.hearth.forEach((x, i) => mk(`hearth.${x.id}`, "hearth", x, null, i));
@@ -70,6 +72,7 @@ user("tool.mizusashi-1", "tool", "染付 水指", "sometsuke mizusashi", { paren
 // ---- sessions --------------------------------------------------------------------
 const temaeIds = pack.temae.map((t) => t.id);
 const byCat = (c) => pack.temae.filter((t) => t.category === c).map((t) => t.id);
+const shelf = [...byCat("tana"), ...byCat("nagaita"), ...byCat("daisu")];
 const hira = byCat("hira"), konarai = [...byCat("konarai.mae8"), ...byCat("konarai.ato8")];
 const shikaden = byCat("shikaden"), okuden = byCat("okuden"), kagetsu = byCat("kagetsu");
 const chabako = byCat("chabako"), ouyou = byCat("ouyou"), sumi = byCat("sumi");
@@ -92,15 +95,31 @@ const REMARKS = [
   "拝見に出すときの向きを確認。",
   "帛紗さばきの四方さばきをもう一度復習。",
 ];
-const tanas = ["marujoku", "kuwa-kojoku", "koko-dana", "yoshino-dana", "nagaita", "tabi-dansu"].map(tanaId);
+const tanas = ["marujoku", "kuwa-kojoku", "koko-dana", "yoshino-dana", "shino-dana", "nagaita.so", "tabi-dansu", "daisu.kyu"].map(tanaId);
+// shelf procedures (same rule as crates/chanote-core/src/rules.rs): 平点前 with a shelf → that procedure
+const tanaParent = Object.fromEntries(pack.tana.filter((x) => x.parent).map((x) => [tanaId(x.id), tanaId(x.parent)]));
+const procFor = (tana) => {
+  const find = (id) => pack.temae.find((t) => (t.tana_from ?? []).map(tanaId).includes(id));
+  return find(tana) ?? (tanaParent[tana] ? find(tanaParent[tana]) : null);
+};
 const students = ["person.sato", "person.tanaka", "person.anna", "person.marco", "person.suzuki"];
 
 function temaeRow(id, date, host, mine) {
   const r = resolve(id);
   const m = Number(date.slice(5, 7));
   const hearth = r.axes.hearth ?? seasonHearth(m);
-  let tana = r.axes.tana ?? (chance(0.6) ? pick(tanas) : "-");
+  const main = pack.temae.find((t) => tid(t.id) === r.temae_id);
+  let tana = r.axes.tana ?? (main?.tana_from
+    ? pick(tanas.filter((x) => procFor(x)?.id === main.id).concat(main.tana_from.map(tanaId)).filter((x) => pack.tana.some((t) => tanaId(t.id) === x && t.parent)) )
+    : (chance(0.6) ? pick(tanas) : "-"));
   const tea = r.axes.tea ?? (chance(0.5) ? "koicha" : "usucha");
+  if (r.temae_id === tid("hiradate") && tana !== "-") {
+    const p = procFor(tana);
+    if (p && !(r.temae_alias_id && !["hiradate.usucha", "hiradate.koicha"].map(tid).includes(r.temae_alias_id))) {
+      r.temae_id = tid(p.id);
+      r.temae_alias_id = r.temae_alias_id ? tid(`${p.id}.${tea}`) : null;
+    }
+  }
   const row = {
     id: null, time: null, temae_id: r.temae_id, temae_alias_id: r.temae_alias_id, temae_free: null,
     host_id: host, host_free: null, teacher_id: null,
@@ -108,6 +127,7 @@ function temaeRow(id, date, host, mine) {
     my_role_note: null, my_seat: null,
     hearth, katte: chance(0.08) ? "gyaku" : "jun", room: chance(0.3) ? pick(["hiroma", "yojohan", "koma"]) : null,
     tea, tana_id: tana, tana_free: null, kinin: r.axes.kinin ?? null, note: null,
+    ro_kiri: hearth === "ro" ? (chance(0.9) ? "yojohan" : pick(["sumiro", "mukogiri", "daimegiri"])) : null,
     persons: [], tsukimono: r.axes.tsukimono ?? [], tools: [],
   };
   if (row.my_role === "shokyaku") row.my_seat = 1;
@@ -145,7 +165,7 @@ for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
   const pool = workshop
     ? [...okuden, ...shikaden, ...kagetsu]
     : m === 8 ? [...chabako, ...hira, ...ouyou]
-    : [...hira, ...hira, ...konarai, ...konarai, ...shikaden, ...kagetsu, ...ouyou, ...sumi];
+    : [...hira, ...hira, ...shelf, ...konarai, ...konarai, ...shikaden, ...kagetsu, ...ouyou, ...sumi];
   const temae = [];
   const n = workshop ? 3 + Math.floor(rand() * 2) : 1 + Math.floor(rand() * 3);
   for (let i = 0; i < n; i++) {
@@ -269,7 +289,7 @@ sessions.push({
 });
 sessions.sort((a, b) => a.date.localeCompare(b.date));
 
-const doc = { app: "chanote", schema_version: 3, exported_at: "2026-10-11T00:00:00Z", vocab, sessions };
+const doc = { app: "chanote", schema_version: 4, exported_at: "2026-10-11T00:00:00Z", vocab, sessions };
 fs.mkdirSync(path.join(root, "samples"), { recursive: true });
 fs.writeFileSync(path.join(root, "samples/sample-data.json"), JSON.stringify(doc, null, 1) + "\n");
 console.log(`sessions: ${sessions.length}, temae: ${sessions.reduce((a, s) => a + s.temae.length, 0)}, vocab: ${vocab.length}`);

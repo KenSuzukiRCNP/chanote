@@ -146,7 +146,7 @@ mod tests {
             "#).unwrap();
         }
         let db = crate::Db::open(&path).unwrap();
-        assert_eq!(db.schema_version().unwrap(), 5);
+        assert_eq!(db.schema_version().unwrap(), 6);
         // 005: every record got a global id
         assert!(db.session_get(1).unwrap().unwrap().uid.is_some());
         // 004: kind → form / practice

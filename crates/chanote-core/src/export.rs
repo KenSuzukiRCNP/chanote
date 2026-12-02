@@ -6,8 +6,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 /// 1: v0.1–0.2 (unscoped pack ids). 2: v0.3 (pack-scoped ids `temae.<pack>.<id>`).
-/// 3: v0.4+ (session form / practice / event kind / my role / roster instead of `kind`).
-pub const SCHEMA_VERSION: u32 = 3;
+/// 3: v0.4–0.7 (session form / practice / event kind / my role / roster instead of `kind`).
+/// 4: v0.8+ (temae.ro_kiri; shelf procedures — older files are normalized on import).
+pub const SCHEMA_VERSION: u32 = 4;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct ExportDoc {
@@ -70,7 +71,7 @@ impl Db {
             "session_id", "date", "date_prec", "place", "form", "event_kind", "practice", "session_my_role",
             "online", "teachers", "roster",
             "ord", "time", "temae", "temae_alias", "temae_free", "host", "my_role", "my_role_note",
-            "my_seat", "hearth", "katte", "room", "tea", "tana", "tana_free", "kinin", "tsukimono",
+            "my_seat", "hearth", "ro_kiri", "katte", "room", "tea", "tana", "tana_free", "kinin", "tsukimono",
             "teacher", "participants", "tools", "note",
             "temae_id", "temae_alias_id", "host_id", "tana_id", "place_id", "teacher_id", "event_kind_id",
         ];
@@ -146,6 +147,7 @@ impl Db {
                     t.my_role_note.clone().unwrap_or_default(),
                     t.my_seat.map(|x| x.to_string()).unwrap_or_default(),
                     t.hearth.clone().unwrap_or_default(),
+                    t.ro_kiri.clone().unwrap_or_default(),
                     t.katte.clone().unwrap_or_default(),
                     t.room.clone().unwrap_or_default(),
                     t.tea.clone().unwrap_or_default(),

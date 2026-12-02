@@ -10,6 +10,15 @@
 #                          modifiers = axis values applied on top of the target's defaults
 #   tana / hearth          plain lists; `parent` for grouping (e.g. daisu variants)
 #   event_kinds            kinds of 茶事 / 茶会 selectable on a record; `form` is chaji | chakai
+#   tana_from              (temae) the shelves this procedure is done with: a list of tana ids
+#                          (a group id includes its children). The record's shelf is chosen
+#                          from these; a basic procedure (平点前, `tana_switch: true`) recorded
+#                          with one of these shelves is stored as this procedure instead.
+#
+# The list and its order follow 淡交社『裏千家茶道 点前教則』1–25 and 七事式 1–8 (入門 →
+# 薄茶・濃茶 → 炭 → 棚 → 立礼 → 小習事 → 応用 → 茶箱 → 長板 → 台子), followed by
+# 四ヶ伝・奥伝 and 七事式. 中置・大炉 are hearth values, 逆勝手 the 勝手 value, and
+# 台目・向切・隅炉 the 炉の切り方 value of a record, not separate procedures.
 #
 # Axis values (see docs/chanote-design.md §2.4)
 #   tea     koicha | usucha | tsuzuki | "-" | "?"
@@ -21,31 +30,36 @@
 # Ids are stable identifiers, never shown to users. Do not rename; archive instead.
 
 id: urasenke
-version: "2026.10.2"
+version: "2026.12.1"
 name: { ja: 裏千家, romaji: Urasenke, en: Urasenke school }
 
 categories:
-  - { id: hira,          ja: 平点前,   romaji: hiradate,        en: Basic procedures }
-  - { id: konarai,       ja: 小習,     romaji: konarai,         en: Sixteen basic studies }
+  - { id: nyumon,        ja: 入門,     romaji: nyūmon,          en: Introduction (tray procedures) }
+  - { id: hira,          ja: 平点前,   romaji: hiradate,        en: Basic procedures (carried in) }
+  - { id: sumi,          ja: 炭手前,   romaji: sumi-demae,      en: Charcoal procedures }
+  - { id: tana,          ja: 棚,       romaji: tana,            en: Procedures with a shelf }
+  - { id: ryurei,        ja: 立礼,     romaji: ryūrei,          en: Table-style procedures }
+  - { id: konarai,       ja: 小習事,   romaji: konaraigoto,     en: Sixteen basic studies }
   - { id: konarai.mae8,  ja: 前八ヶ条, romaji: mae hakkajō,     en: First eight, parent: konarai }
   - { id: konarai.ato8,  ja: 後八ヶ条, romaji: ato hakkajō,     en: Latter eight, parent: konarai }
-  - { id: sumi,          ja: 炭手前,   romaji: sumi-demae,      en: Charcoal procedures }
-  - { id: ouyou,         ja: 応用・他, romaji: ōyō,             en: Applied / seasonal }
-  - { id: chabako,       ja: 茶箱・盆略, romaji: chabako,       en: Tea box / tray procedures }
+  - { id: ouyou,         ja: 応用点前, romaji: ōyō temae,       en: Applied / seasonal }
+  - { id: chabako,       ja: 茶箱,     romaji: chabako,         en: Tea box procedures }
+  - { id: nagaita,       ja: 長板,     romaji: nagaita,         en: Long board procedures }
+  - { id: daisu,         ja: 台子,     romaji: daisu,           en: Daisu (basic) procedures }
   - { id: shikaden,      ja: 四ヶ伝,   romaji: shikaden,        en: Four transmissions }
   - { id: okuden,        ja: 奥伝,     romaji: okuden,          en: Advanced transmissions }
   - { id: shichijishiki, ja: 七事式,   romaji: shichiji-shiki,  en: Seven group exercises }
   - { id: kagetsu,       ja: 花月之式, romaji: kagetsu no shiki, en: Kagetsu, parent: shichijishiki }
   - { id: shaza,         ja: 且座之式, romaji: shaza no shiki,   en: Shaza, parent: shichijishiki }
-
 temae:
   # ---- 平点前 -------------------------------------------------------------
   - id: hiradate
     ja: 平点前
     romaji: hiradate
-    en: Basic thin/thick tea procedure
+    en: Basic thin/thick tea procedure (utensils carried in)
     category: hira
     defaults: { tana: "-" }
+    tana_switch: true
   - id: hiradate.usucha
     ja: 薄茶点前
     romaji: usucha temae
@@ -60,29 +74,92 @@ temae:
     category: hira
     alias_of: hiradate
     modifiers: { tea: koicha }
-  - id: hiradate.tsuzuki
+  - id: hiradate.tsuzuki               # own procedure since v0.8 (教則 19 応用点前); id kept
     ja: 続き薄茶
     romaji: tsuzuki-usucha
     en: Thick tea followed by thin tea without leaving
-    category: hira
-    alias_of: hiradate
-    modifiers: { tea: tsuzuki }
+    category: ouyou
+    defaults: { tea: tsuzuki, tana: "-" }
+
+  # ---- 棚（教則 5・6・7） ------------------------------------------------
+  - id: tana-temae
+    ja: 棚点前
+    romaji: tana temae
+    en: Procedure with a shelf (small or large)
+    category: tana
+    defaults: {}
+    tana_from: [oodana, kodana]
+  - id: tana-temae.usucha
+    ja: 棚点前 薄茶点前
+    romaji: tana temae usucha
+    category: tana
+    alias_of: tana-temae
+    modifiers: { tea: usucha }
+  - id: tana-temae.koicha
+    ja: 棚点前 濃茶点前
+    romaji: tana temae koicha
+    category: tana
+    alias_of: tana-temae
+    modifiers: { tea: koicha }
+
+  # ---- 立礼（教則 8） ----------------------------------------------------
+  - id: ryurei
+    ja: 立礼
+    romaji: ryūrei
+    en: Table-style procedure
+    category: ryurei
+    defaults: {}
+    tana_from: [ryurei-dana]
+  - id: ryurei.usucha
+    ja: 立礼 薄茶点前
+    romaji: ryūrei usucha
+    category: ryurei
+    alias_of: ryurei
+    modifiers: { tea: usucha }
+  - id: ryurei.koicha
+    ja: 立礼 濃茶点前
+    romaji: ryūrei koicha
+    category: ryurei
+    alias_of: ryurei
+    modifiers: { tea: koicha }
 
   # ---- 小習 前八ヶ条 -----------------------------------------------------
-  - id: kinindate
+  - id: kinindate                      # own procedure since v0.8 (教則 9 小習事一)
     ja: 貴人点
     romaji: kinindate
     en: Serving a noble guest
     category: konarai.mae8
-    alias_of: hiradate
-    modifiers: { kinin: kinindate }
+    defaults: { kinin: kinindate }
+  - id: kinindate.usucha
+    ja: 貴人点 薄茶点前
+    romaji: kinindate usucha
+    category: konarai.mae8
+    alias_of: kinindate
+    modifiers: { tea: usucha }
+  - id: kinindate.koicha
+    ja: 貴人点 濃茶点前
+    romaji: kinindate koicha
+    category: konarai.mae8
+    alias_of: kinindate
+    modifiers: { tea: koicha }
   - id: kinin-kiyotsugu
     ja: 貴人清次
     romaji: kinin kiyotsugu
     en: Noble guest with accompanying guests
     category: konarai.mae8
-    alias_of: hiradate
-    modifiers: { kinin: kiyotsugu }
+    defaults: { kinin: kiyotsugu }
+  - id: kinin-kiyotsugu.usucha
+    ja: 貴人清次 薄茶点前
+    romaji: kinin kiyotsugu usucha
+    category: konarai.mae8
+    alias_of: kinin-kiyotsugu
+    modifiers: { tea: usucha }
+  - id: kinin-kiyotsugu.koicha
+    ja: 貴人清次 濃茶点前
+    romaji: kinin kiyotsugu koicha
+    category: konarai.mae8
+    alias_of: kinin-kiyotsugu
+    modifiers: { tea: koicha }
   - id: chaire-kazari
     ja: 茶入荘
     romaji: chaire kazari
@@ -139,6 +216,20 @@ temae:
     en: Guest asked to lay charcoal
     category: konarai.ato8
     defaults: { tea: "-" }
+  - id: sumi-shomou.shozumi
+    ja: 初炭所望
+    romaji: shozumi shomō
+    en: Guest asked to lay the first charcoal (ro)
+    category: konarai.ato8
+    alias_of: sumi-shomou
+    modifiers: { hearth: ro }
+  - id: sumi-shomou.gozumi
+    ja: 後炭所望
+    romaji: gozumi shomō
+    en: Guest asked to lay the second charcoal
+    category: konarai.ato8
+    alias_of: sumi-shomou
+    modifiers: {}
   - id: hana-shomou
     ja: 花所望
     romaji: hana shomō
@@ -190,7 +281,7 @@ temae:
     category: sumi
     defaults: { tea: "-", hearth: furo, tana: "-" }
 
-  # ---- 応用・他 -----------------------------------------------------------
+  # ---- 応用点前（教則 19） ----------------------------------------------
   - id: tsutsu-chawan
     ja: 筒茶碗
     romaji: tsutsu chawan
@@ -222,27 +313,42 @@ temae:
     category: ouyou
     defaults: { tea: koicha, hearth: furo }
 
-  # ---- 茶箱・盆略 ---------------------------------------------------------
+  - id: washin-dana
+    ja: 和親棚
+    romaji: washin-dana
+    en: Washin shelf
+    category: ouyou
+    defaults: { tana: washin-dana }
+    tana_from: [washin-dana]
+  - id: zarei-dana
+    ja: 座礼棚
+    romaji: zarei-dana
+    en: Zarei shelf
+    category: ouyou
+    defaults: { tana: zarei-dana }
+    tana_from: [zarei-dana]
+
+  # ---- 茶箱（教則 20・21。盆略・千歳盆は入門） ---------------------------
   - id: bonryaku
     ja: 盆略点前
     romaji: bonryaku
     en: Abbreviated tray procedure
-    category: chabako
+    category: nyumon
     defaults: { tea: usucha, tana: "-", hearth: binkake }
   - id: chitose-bon
-    ja: 千歳盆
+    ja: 千歳盆点前
     romaji: chitose-bon
     en: Chitose tray
-    category: chabako
+    category: nyumon
     defaults: { tea: usucha, tana: "-", hearth: binkake }
   - id: unohana
-    ja: 卯の花
+    ja: 卯の花点前
     romaji: unohana
     en: Tea box, Unohana
     category: chabako
     defaults: { tea: usucha, tana: "-", hearth: binkake }
   - id: wakei
-    ja: 和敬
+    ja: 和敬点前
     romaji: wakei
     en: Tea box, Wakei
     category: chabako
@@ -266,7 +372,7 @@ temae:
     category: chabako
     defaults: { tea: usucha, tana: "-", hearth: binkake }
   - id: shikishidate
-    ja: 色紙点
+    ja: 色紙点前
     romaji: shikishidate
     en: Shikishi procedure (with the imperial basket)
     category: chabako
@@ -277,6 +383,67 @@ temae:
     category: chabako
     alias_of: shikishidate
     modifiers: {}
+
+  # ---- 長板（教則 22・23） ----------------------------------------------
+  - id: nagaita-so
+    ja: 長板総荘
+    romaji: nagaita sōkazari
+    en: Long board, all utensils displayed
+    category: nagaita
+    defaults: { tana: nagaita.so }
+    tana_from: [nagaita.so, nagaita]
+  - id: nagaita-so.usucha
+    ja: 長板総荘 薄茶点前
+    romaji: nagaita sōkazari usucha
+    category: nagaita
+    alias_of: nagaita-so
+    modifiers: { tea: usucha }
+  - id: nagaita-so.koicha
+    ja: 長板総荘 濃茶点前
+    romaji: nagaita sōkazari koicha
+    category: nagaita
+    alias_of: nagaita-so
+    modifiers: { tea: koicha }
+  - id: nagaita-futatsu
+    ja: 長板二つ置
+    romaji: nagaita futatsu-oki
+    en: Long board, two utensils (furo only)
+    category: nagaita
+    defaults: { tana: nagaita.futatsu, hearth: furo }
+    tana_from: [nagaita.futatsu]
+  - id: nagaita-futatsu.usucha
+    ja: 長板二つ置 薄茶点前
+    romaji: nagaita futatsu-oki usucha
+    category: nagaita
+    alias_of: nagaita-futatsu
+    modifiers: { tea: usucha }
+  - id: nagaita-futatsu.koicha
+    ja: 長板二つ置 濃茶点前
+    romaji: nagaita futatsu-oki koicha
+    category: nagaita
+    alias_of: nagaita-futatsu
+    modifiers: { tea: koicha }
+
+  # ---- 台子（教則 24・25。奥伝の台子点前は奥伝） ------------------------
+  - id: daisu-temae
+    ja: 台子点前
+    romaji: daisu temae
+    en: Procedure with a daisu (basic)
+    category: daisu
+    defaults: {}
+    tana_from: [daisu]
+  - id: daisu-temae.usucha
+    ja: 台子点前 薄茶点前
+    romaji: daisu temae usucha
+    category: daisu
+    alias_of: daisu-temae
+    modifiers: { tea: usucha }
+  - id: daisu-temae.koicha
+    ja: 台子点前 濃茶点前
+    romaji: daisu temae koicha
+    category: daisu
+    alias_of: daisu-temae
+    modifiers: { tea: koicha }
 
   # ---- 四ヶ伝 -------------------------------------------------------------
   - id: satsubako
@@ -350,62 +517,68 @@ temae:
     category: kagetsu
     defaults: { tea: usucha, tana: "-" }
   - id: kagetsu.hira
-    ja: 平花月
+    ja: 平花月之式
     romaji: hira kagetsu
     en: Plain kagetsu
     category: kagetsu
     alias_of: kagetsu
     modifiers: {}
   - id: kagetsu.koicha
-    ja: 濃茶付花月
+    ja: 濃茶付花月之式
     romaji: koicha-tsuki kagetsu
     category: kagetsu
     alias_of: kagetsu
     modifiers: { tea: koicha, tsukimono: [koicha] }
   - id: kagetsu.sumi
-    ja: 炭付花月
+    ja: 炭付花月之式
     romaji: sumi-tsuki kagetsu
     category: kagetsu
     alias_of: kagetsu
     modifiers: { tsukimono: [sumi] }
   - id: kagetsu.kinin-kiyotsugu
-    ja: 貴人清次花月
+    ja: 貴人清次花月之式
     romaji: kinin kiyotsugu kagetsu
     category: kagetsu
     alias_of: kagetsu
     modifiers: { kinin: kiyotsugu, tsukimono: [kinin-kiyotsugu] }
+  - id: kagetsu.kinin-kiyotsugu-koicha
+    ja: 貴人清次濃茶付花月之式
+    romaji: kinin kiyotsugu koicha-tsuki kagetsu
+    category: kagetsu
+    alias_of: kagetsu
+    modifiers: { tea: koicha, kinin: kiyotsugu, tsukimono: [kinin-kiyotsugu, koicha] }
   - id: kagetsu.tsubokazari
-    ja: 壺荘付花月
+    ja: 壺荘付花月之式
     romaji: tsubokazari-tsuki kagetsu
     category: kagetsu
     alias_of: kagetsu
     modifiers: { tsukimono: [tsubokazari] }
   - id: kagetsu.musubi-fukusa
-    ja: 結び帛紗花月
+    ja: 結び帛紗花月之式
     romaji: musubi-fukusa kagetsu
     category: kagetsu
     alias_of: kagetsu
     modifiers: { tsukimono: [musubi-fukusa] }
   - id: kagetsu.jikukazari
-    ja: 軸荘付花月
+    ja: 軸荘付花月之式
     romaji: jikukazari-tsuki kagetsu
     category: kagetsu
     alias_of: kagetsu
     modifiers: { tsukimono: [jikukazari] }
   - id: kagetsu.kou
-    ja: 香付花月
+    ja: 香付花月之式
     romaji: kō-tsuki kagetsu
     category: kagetsu
     alias_of: kagetsu
     modifiers: { tsukimono: [kou] }
   - id: kagetsu.nagekomi
-    ja: 投げ込み花月
+    ja: 投込み花月之式
     romaji: nagekomi kagetsu
     category: kagetsu
     alias_of: kagetsu
     modifiers: { tsukimono: [nagekomi] }
   - id: kagetsu.yojohan
-    ja: 四畳半花月
+    ja: 四畳半花月之式
     romaji: yojōhan kagetsu
     category: kagetsu
     alias_of: kagetsu
@@ -424,13 +597,13 @@ temae:
     alias_of: shaza
     modifiers: { kinin: kinindate }
   - id: mawari-bana
-    ja: 廻り花
+    ja: 廻り花之式
     romaji: mawari-bana
     en: Flowers by turns
     category: shichijishiki
     defaults: { tea: "-" }
   - id: mawari-zumi
-    ja: 廻り炭
+    ja: 廻り炭之式
     romaji: mawari-zumi
     en: Charcoal by turns
     category: shichijishiki
@@ -442,13 +615,13 @@ temae:
     category: shichijishiki
     defaults: { tea: koicha }
   - id: kazucha
-    ja: 員茶
+    ja: 員茶之式
     romaji: kazucha
     en: Tea for many by turns
     category: shichijishiki
     defaults: { tea: usucha }
   - id: chakabuki
-    ja: 茶カブキ
+    ja: 茶カブキ之式
     romaji: chakabuki
     en: Tea tasting game
     category: shichijishiki
@@ -502,6 +675,7 @@ tana:
   - { id: daisu.shin,     ja: 真台子,     romaji: shin daisu,     parent: daisu }
   - { id: daisu.gyo,      ja: 竹台子,     romaji: take daisu,     parent: daisu }
   - { id: daisu.korai,    ja: 高麗台子,   romaji: kōrai daisu,    parent: daisu }
+  - { id: daisu.kyu,      ja: 及台子,     romaji: kyū daisu,      parent: daisu }
   - { id: nagaita,        ja: 長板,       romaji: nagaita,        en: Long board (group) }
   - { id: nagaita.so,     ja: 長板総荘,   romaji: nagaita sōkazari, parent: nagaita }
   - { id: nagaita.futatsu, ja: 長板二つ置, romaji: nagaita futatsu-oki, parent: nagaita }
@@ -523,6 +697,11 @@ tana:
   - { id: kan-un-dana,    ja: 寒雲棚,     romaji: kan'un-dana,    parent: kodana }
   - { id: yoho-dana,      ja: 四方棚,     romaji: yohō-dana,      parent: kodana }
   - { id: itomaki-dana,   ja: 糸巻棚,     romaji: itomaki-dana,   parent: kodana }
+  - { id: ryurei-dana,    ja: 立礼卓,     romaji: ryūrei-joku,    en: Tables for ryūrei (group) }
+  - { id: tenchaban,      ja: 点茶盤,     romaji: tenchaban,      parent: ryurei-dana }
+  - { id: shunju-dana,    ja: 春秋棚,     romaji: shunjū-dana,    parent: ryurei-dana }
+  - { id: washin-dana,    ja: 和親棚,     romaji: washin-dana }
+  - { id: zarei-dana,     ja: 座礼棚,     romaji: zarei-dana }
   - { id: tsurube,        ja: 釣瓶,       romaji: tsurube,        en: Well-bucket water jar (no shelf) }
 
 hearth:
