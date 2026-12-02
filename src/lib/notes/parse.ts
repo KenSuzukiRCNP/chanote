@@ -69,7 +69,7 @@ export function parseItem(raw: string, line: number): NoteItem | null {
   const r = body.match(REF);
   if (r) item.ref = { target: r[1].trim(), partial: r[2].trim().length > 0 };
   const im = body.match(IMG);
-  if (im) item.image = im[1].trim();
+  if (im) item.image = im[1].split("|")[0].trim();
   return item;
 }
 
@@ -98,8 +98,8 @@ export function parseNote(path: string, text: string): NoteDoc {
   const folder = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
   let title = typeof fm.title === "string" ? fm.title : name;
   const sections: NoteSection[] = [];
-  let sec: NoteSection = { heading: null, variant: false, phases: [] };
-  let ph: NotePhase = { heading: null, canon: null, items: [] };
+  let sec: NoteSection = { heading: null, variant: false, line: 0, phases: [] };
+  let ph: NotePhase = { heading: null, canon: null, line: 0, items: [] };
   sec.phases.push(ph);
   sections.push(sec);
   const counts = { guess: 0, check: 0, question: 0, refs: 0 };
@@ -114,13 +114,13 @@ export function parseNote(path: string, text: string): NoteDoc {
         return;
       }
       if (level === 2) {
-        sec = { heading: txt, variant: isVariant(txt), phases: [] };
-        ph = { heading: null, canon: null, items: [] };
+        sec = { heading: txt, variant: isVariant(txt), line, phases: [] };
+        ph = { heading: null, canon: null, line, items: [] };
         sec.phases.push(ph);
         sections.push(sec);
         return;
       }
-      ph = { heading: txt, canon: sec.variant || sec.heading === null ? phaseOf(txt) : phaseOf(txt), items: [] };
+      ph = { heading: txt, canon: phaseOf(txt), line, items: [] };
       sec.phases.push(ph);
       return;
     }

@@ -9,7 +9,7 @@
   --color-line: #ddd6cb;
 }
 
-html, body { height: 100%; }
+html, body, #app { height: 100%; }
 body {
   @apply bg-paper text-ink;
   font-family: -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", system-ui, sans-serif;

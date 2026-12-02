@@ -15,6 +15,7 @@
   import NoteView from "./routes/notes/NoteView.svelte";
   import Compare from "./routes/notes/Compare.svelte";
   import Proposals from "./routes/notes/Proposals.svelte";
+  import NoteEditor from "./routes/notes/NoteEditor.svelte";
   import { loadNotes } from "$lib/notes/store.svelte";
   import type { ProfileInfo } from "$lib/types";
 
@@ -34,6 +35,7 @@
     if (p[0] === "note") return { name: "note", id: null, a: dec(p[1]), b: dec(p[2]) || null };
     if (p[0] === "compare") return { name: "compare", id: null, a: dec(p[1]), b: dec(p[2]) };
     if (p[0] === "proposals") return { name: "proposals", id: null, a: dec(p[1]) };
+    if (p[0] === "edit-note") return { name: "edit-note", id: null, a: dec(p[1]) };
     return { name: "home", id: null };
   });
 
@@ -88,7 +90,9 @@
     }
   }
 
-  const NOTE_ROUTES = ["notes", "note", "compare", "proposals"];
+  const NOTE_ROUTES = ["notes", "note", "compare", "proposals", "edit-note"];
+  /** routes that manage their own scrolling (fixed top bar + scrolling body) */
+  const FULL_ROUTES = ["note", "compare", "proposals", "edit-note"];
   const nav: { href: string; key: string; match: string; desktop?: boolean }[] = [
     { href: "#/", key: "nav.home", match: "home" },
     { href: "#/stats", key: "nav.stats", match: "stats" },
@@ -154,7 +158,7 @@
     <a href="#/new" class="btn btn-primary py-1 text-xs">{t("nav.new")}</a>
   </header>
 
-  <main class="grow overflow-auto p-3 md:p-6 pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-6">
+  <main class="grow min-h-0 min-w-0 p-3 md:p-6 pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-6 {FULL_ROUTES.includes(route.name) ? 'overflow-hidden md:p-4' : 'overflow-auto'}">
     {#if error}
       <div class="card border-red-300 text-red-700">{error}</div>
     {:else if !ready}
@@ -177,6 +181,8 @@
       <Compare a={route.a ?? ""} b={route.b ?? ""} />
     {:else if route.name === "proposals"}
       <Proposals file={route.a ?? ""} />
+    {:else if route.name === "edit-note"}
+      {#key route.a}<NoteEditor file={route.a ?? ""} />{/key}
     {/if}
   </main>
 

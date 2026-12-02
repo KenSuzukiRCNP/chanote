@@ -32,6 +32,7 @@
       return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a[0].localeCompare(b[0]);
     });
   });
+  const books = $derived.by(() => { void notes.version; return vaultIndex().docs.filter((d) => d.path.startsWith("_教則本/")).sort((a, b) => (a.name === "README" ? -1 : b.name === "README" ? 1 : a.path.localeCompare(b.path))); });
   const proposals = $derived.by(() => { void notes.version; return vaultIndex().docs.filter((d) => d.path.startsWith("_提案/")); });
   const openProposals = $derived(proposals.filter((p) => !["処理済み", "却下"].includes(String(p.fm.status ?? ""))).length);
 </script>
@@ -43,6 +44,7 @@
     {#if notes.path}
       <button class="btn" onclick={() => (creating = !creating)}>{t("notes.new.button")}</button>
       <a class="btn" href="#/compare">{t("notes.compare")}</a>
+      {#if books.length}<a class="btn" href={"#/note/" + encodeURIComponent(books[0].path.replace(/\.md$/, ""))}>{t("notes.books")}</a>{/if}
       <a class="btn" href="#/proposals">{t("notes.proposals")}{#if openProposals}<span class="ml-1 rounded-full bg-amber-500 text-white text-[11px] px-1.5">{openProposals}</span>{/if}</a>
       <button class="btn" onclick={() => loadNotes(true)} disabled={notes.loading}>{notes.loading ? t("common.loading") : t("notes.reload")}</button>
     {/if}

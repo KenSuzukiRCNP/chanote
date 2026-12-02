@@ -93,7 +93,7 @@
   const STATE_LABEL: Record<PState, string> = { pending: "notes.prop.pending", accepted: "notes.prop.accept", applied: "notes.prop.applied", rejected: "notes.prop.reject" };
 </script>
 
-<div class="max-w-5xl flex flex-col gap-3">
+<div class="h-full overflow-auto"><div class="max-w-5xl flex flex-col gap-3">
   <div class="flex items-center gap-2 flex-wrap">
     <a class="btn" href="#/notes">←</a>
     <h1 class="text-lg font-semibold">{t("notes.proposals")}</h1>
@@ -112,6 +112,9 @@
       <button class="btn btn-primary" disabled={busy || !pendingCount} onclick={apply}>{busy ? t("common.loading") : t("notes.prop.apply")}</button>
     </div>
     {#if msg}<div class="card text-sm">{msg}</div>{/if}
+    {#if !prop.rules.length}
+      <div class="card text-sm">{t("notes.prop.readOnly")} <a class="text-matcha-deep underline" href={"#/note/" + encodeURIComponent(current.replace(/\.md$/, ""))}>{t("notes.prop.openAsNote")}</a></div>
+    {/if}
 
     {#each prop.rules as rule (rule.line)}
       {@const visible = rule.items.filter((it) => !hideDone || (dec[it.line] !== "applied" && it.state !== "rejected"))}
@@ -150,4 +153,5 @@
   {:else if !list.length}
     <p class="text-sm text-stone-500">{t("notes.prop.none")}</p>
   {/if}
+</div>
 </div>

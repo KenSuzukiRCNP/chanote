@@ -1,11 +1,11 @@
 // Side-by-side comparison of two procedure sections, aligned by phase then by line.
-import type { NoteSection } from "./model";
+import type { NotePhase, NoteSection } from "./model";
 import { align, norm, type Pair } from "./align";
 import { compareLines, type ShownItem, type Vault } from "./refs";
 
 export type RowKind = "same" | "changed" | "left" | "right";
 export interface CompareRow { pair: Pair<ShownItem>; kind: RowKind }
-export interface ComparePhase { canon: string; labelL: string; labelR: string; rows: CompareRow[] }
+export interface ComparePhase { canon: string; labelL: string; labelR: string; rows: CompareRow[]; phaseL: NotePhase | null; phaseR: NotePhase | null }
 export interface CompareStats { same: number; changed: number; left: number; right: number }
 
 /** Split items at "。" so each sentence aligns on its own. */
@@ -56,6 +56,8 @@ export function compareSections(vault: Vault, A: NoteSection, B: NoteSection, op
       labelL: pa.map((p) => p.heading ?? "").filter(Boolean).join(" / "),
       labelR: pb.map((p) => p.heading ?? "").filter(Boolean).join(" / "),
       rows,
+      phaseL: pa[0] ?? null,
+      phaseR: pb[0] ?? null,
     });
   }
   return { phases, stats };

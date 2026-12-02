@@ -116,3 +116,11 @@ export function temaeForNote(doc: NoteDoc): Vocab[] {
   const keys = new Set([doc.title, doc.name, ...doc.aliases].map(clean));
   return (vocab.byKind["temae"] ?? []).filter((v) => keys.has(clean(v.ja)));
 }
+
+/** Read the current file, apply `fn`, write it back (backup in _履歴, mtime guard). */
+export async function editNote(path: string, fn: (text: string) => string): Promise<void> {
+  const cur = await api.notesRead(path);
+  const next = fn(cur.text);
+  if (next === cur.text) return;
+  await writeNote(path, next, cur.mtime, stampNow());
+}

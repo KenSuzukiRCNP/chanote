@@ -16,6 +16,44 @@ one-paragraph English summary; the details are in Japanese.
 - 統計の期間の任意指定、CSV の列選択
 - 流派パック(裏千家以外)の追加 ── [docs/school-packs.md](docs/school-packs.md) 参照
 
+## [0.7.0] - 2026-12-01
+
+**Summary.** Procedure notes get editing. The top of a note and of the comparison now stays
+fixed while the body scrolls, with a table of contents on the left. Figures can be shown,
+hidden, or shown alone. A built-in editor (with live preview, Cmd/Ctrl-S) edits a note; in
+the note view, an uncertain line (`#要確認`, `#推測`, `？`) is confirmed with one click and
+any own line can be edited in place. The comparison has an edit mode: copy a line that only
+one side has to the other side, or adopt one side's wording for a step both sides have.
+Every write keeps a backup in `_履歴/` and refuses to overwrite a file changed elsewhere.
+
+### 追加
+- ノートの編集: 「編集」でエディタ（左に Markdown、右にプレビュー）。Cmd/Ctrl-S で保存、Tab／Shift-Tab で字下げ、`#要確認`・`#推測`・出典・参照の挿入ボタン。
+- ノート表示で、不確実な行に「✓確認済み」ボタン（`#要確認`／`#推測`／末尾の `？` を外し、`%%確認 日付%%` を付ける）。自分の行は ✎ でその場で書き換えられる。
+- 比較の「編集モード」: 片側にしか無い行を → ／ ← で反対側に写す（直前の対応行の後ろに入る）。表現だけ違う同じ手順は、どちらかの言い回しを採用できる。
+- 目次（左の欄。☰ で開閉）。
+- 図の表示を「表示／隠す／図だけ」から選べる。
+
+### 変更
+- ノート表示・比較・提案の画面は、上の操作欄を固定し、本文だけがスクロールする。
+
+### 修正
+- 手順ノートでスクロールすると操作欄が画面から消えていた（0.6.1 の sticky が効いていなかった）。
+- 書き込み時、ほかで変更されたファイルは上書きせず、再読込を促す。
+
+## [0.6.2] - 2026-12-01
+
+**Summary.** Procedure notes: source comments like `%%教2 p.24%%` become links to that page
+of the book transcription (`_教則本/`), a "Books" button opens the transcriptions, images
+written as `![[file|caption]]` display, and proposals without applicable items open as notes.
+
+### 追加
+- 出典リンク: 「出典を表示」で `%%教2 p.24%%` が教則本の文字起こし（`_教則本/2_…md`）の該当頁へのリンクになる。
+- 手順ノート一覧に「教則本」ボタン（`_教則本/` がある場合）。
+
+### 修正
+- `![[画像|説明]]` 形式の画像が表示されなかった。
+- 適用項目の無い提案（照合レポートなど）を開くと何も出なかった。ノートとして開くリンクを表示。
+
 ## [0.6.1] - 2026-11-30
 
 **Summary.** Procedure notes: start a new note from a base note (every phase refers to the

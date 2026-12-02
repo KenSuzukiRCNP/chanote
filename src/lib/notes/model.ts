@@ -36,6 +36,8 @@ export interface NotePhase {
   heading: string | null;
   /** canonical phase name (清め, 点茶, …) or null */
   canon: string | null;
+  /** 1-based file line of the ### heading (0 when there is none) */
+  line: number;
   items: NoteItem[];
 }
 
@@ -43,6 +45,8 @@ export interface NoteSection {
   heading: string | null;
   /** true when the heading names a variant (風炉・濃茶, 点前・炉, …) */
   variant: boolean;
+  /** 1-based file line of the ## heading (0 for the preamble) */
+  line: number;
   phases: NotePhase[];
 }
 
