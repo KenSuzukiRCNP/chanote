@@ -25,6 +25,39 @@ pub struct Pack {
     /// Kinds of 茶事 / 茶会 (form = chaji | chakai).
     #[serde(default)]
     pub event_kinds: Vec<PackEvent>,
+    /// Order of the school's textbooks, for the list of procedure notes.
+    #[serde(default)]
+    pub curriculum: Vec<CurGroup>,
+}
+
+/// A volume (or group of volumes) of the textbooks.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CurGroup {
+    #[serde(default)]
+    pub vol: Option<String>,
+    pub ja: String,
+    /// kyosoku | shichijishiki | shikaden | okuden
+    pub bucket: String,
+    #[serde(default)]
+    pub sections: Option<Vec<String>>,
+    pub items: Vec<CurItem>,
+}
+
+/// A procedure of a volume: a temae id, or a named item that is not a temae (中置, 大炉 …).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum CurItem {
+    Temae(String),
+    Full {
+        #[serde(default)]
+        temae: Option<String>,
+        #[serde(default)]
+        ja: Option<String>,
+        #[serde(default)]
+        also: Vec<String>,
+        #[serde(default)]
+        sections: Option<Vec<String>>,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -125,6 +158,24 @@ impl Pack {
                 }
             }
         }
+        for g in &self.curriculum {
+            if !["kyosoku", "shichijishiki", "shikaden", "okuden"].contains(&g.bucket.as_str()) {
+                return Err(Error::Pack(format!("curriculum {}: unknown bucket {}", g.ja, g.bucket)));
+            }
+            for it in &g.items {
+                let (temae, ja) = match it {
+                    CurItem::Temae(t) => (Some(t), None),
+                    CurItem::Full { temae, ja, .. } => (temae.as_ref(), ja.as_ref()),
+                };
+                if let Some(t) = temae {
+                    if !temae_ids.contains(t.as_str()) {
+                        return Err(Error::Pack(format!("curriculum {}: temae {} not in pack", g.ja, t)));
+                    }
+                } else if ja.is_none() {
+                    return Err(Error::Pack(format!("curriculum {}: an item needs temae or ja", g.ja)));
+                }
+            }
+        }
         for e in &self.event_kinds {
             if e.form != "chaji" && e.form != "chakai" {
                 return Err(Error::Pack(format!("event {}: form must be chaji or chakai", e.id)));
@@ -157,6 +208,24 @@ impl Pack {
         })
     }
 
+    /// The curriculum as stored on the school row: items resolved to
+    /// `{ temae: <scoped id> | null, ja, also, sections }`.
+    fn curriculum_json(&self) -> serde_json::Value {
+        let ja_of = |id: &str| self.temae.iter().find(|t| t.id == id).map(|t| t.ja.clone()).unwrap_or_default();
+        serde_json::Value::Array(self.curriculum.iter().map(|g| {
+            let items: Vec<serde_json::Value> = g.items.iter().map(|it| match it {
+                CurItem::Temae(t) => json!({ "temae": self.temae_id(t), "ja": ja_of(t), "also": [], "sections": null }),
+                CurItem::Full { temae, ja, also, sections } => json!({
+                    "temae": temae.as_ref().map(|t| self.temae_id(t)),
+                    "ja": ja.clone().unwrap_or_else(|| temae.as_deref().map(ja_of).unwrap_or_default()),
+                    "also": also,
+                    "sections": sections,
+                }),
+            }).collect();
+            json!({ "vol": g.vol, "ja": g.ja, "bucket": g.bucket, "sections": g.sections, "items": items })
+        }).collect())
+    }
+
     /// Flatten into vocab rows. Ids are `<kind>.<pack>.<id>` for temae, categories and
     /// shelves (so two schools' "karamono" never collide); hearths and utensil categories
     /// are shared across schools and stay `<kind>.<id>`.
@@ -179,7 +248,7 @@ impl Pack {
 
         out.push(mk(
             format!("school.{}", self.id), "school", &self.name.ja, &self.name.romaji,
-            &self.name.en, None, 0, Some(json!({"version": self.version})),
+            &self.name.en, None, 0, Some(json!({"version": self.version, "curriculum": self.curriculum_json()})),
         ));
         // categories live in the temae kind as group headers (parent for temae rows)
         for (i, c) in self.categories.iter().enumerate() {
@@ -347,6 +416,19 @@ mod tests {
         assert!(ev.len() >= 15);
         assert_eq!(ev[0].id, "event.urasenke.shogo");
         assert_eq!(ev[0].meta.as_ref().unwrap()["form"], "chaji");
+        // the textbook order is stored on the school row
+        let school = db.vocab_get("school.urasenke").unwrap().unwrap();
+        let cur = school.meta.as_ref().unwrap()["curriculum"].as_array().unwrap().clone();
+        assert!(cur.len() >= 30);
+        assert_eq!(cur[0]["items"][0]["temae"], "temae.urasenke.bonryaku");
+        assert_eq!(cur[0]["items"][0]["ja"], "盆略点前");
+        let nakaoki = cur.iter().find(|g| g["ja"] == "中置").unwrap();
+        assert!(nakaoki["items"][0]["temae"].is_null());
+        for g in &cur {
+            for it in g["items"].as_array().unwrap() {
+                if let Some(t) = it["temae"].as_str() { assert!(db.vocab_get(t).unwrap().is_some(), "{t}"); }
+            }
+        }
     }
 
     #[test]

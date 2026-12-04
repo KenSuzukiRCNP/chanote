@@ -61,6 +61,25 @@ bases: [基準/薄茶・風炉]
 - 湯を汲んで置き柄杓 #推測
 - 茶を点てて出す？
 `);
+// a few short notes so the textbook-ordered list shows matches (名前の揺れ・系統・その他)
+const stub = (path: string, title: string, extra = "") => put(path, `---
+title: ${title}
+${extra}status: 記述途中
+---
+
+# ${title}
+
+## 基本的なこと
+- （サンプル）
+`);
+stub("点前/茶箱 卯の花.md", "茶箱 卯の花", "lineage: 茶箱\n");
+stub("点前/長板.md", "長板", "lineage: 小習\naliases: [長板総荘]\n");
+stub("点前/炭手前.md", "炭手前");
+stub("点前/唐物.md", "唐物", "lineage: 四ヶ伝\n");
+stub("点前/重ね茶碗のメモ.md", "重ね茶碗のメモ", "lineage: 小習\n");
+stub("七事式/且座.md", "且座", "lineage: 七事式\n");
+stub("割稽古/帛紗の扱い.md", "帛紗の扱い");
+stub("資料/道具の名前.md", "道具の名前");
 put("_提案/2026-11-30-サンプル.md", `---
 kind: 表記統一
 status: 未処理

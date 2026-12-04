@@ -470,5 +470,20 @@
   "attach.big": "Large file ({size}). Mind the sync folder's space and sync time.",
   "attach.cannotOpen": "This file type cannot be opened on iPhone; open it on the Mac.",
   "home.withChakaiki": "With chakaiki",
-  "common.close": "Close"
+  "common.close": "Close",
+  "notes.view.book": "Textbook order",
+  "notes.view.folder": "By folder",
+  "notes.bucket.kyosoku": "Textbooks",
+  "notes.bucket.shichijishiki": "Seven exercises (七事式)",
+  "notes.bucket.shikaden": "四ヶ伝",
+  "notes.bucket.okuden": "奥伝",
+  "notes.bucket.chaji": "Chaji",
+  "notes.bucket.warigeiko": "Basic drills (割稽古)",
+  "notes.bucket.other": "Other",
+  "notes.haveOf": "notes for {have} of {total}",
+  "notes.notInBook": "Notes not in the textbooks",
+  "notes.placeholderHelp": "No note yet. Click to start a note for this procedure (you choose how to start it).",
+  "notes.byLineage": "by lineage",
+  "notes.byLineageHelp": "Its name is not a textbook procedure; it is placed here by its lineage",
+  "notes.bookHelp": "Notes are matched to procedures by title, file name or aliases. If one note covers several procedures, or its name differs, add the procedure names to its aliases. Notes not in the textbooks go by their lineage (四ヶ伝, 奥伝, 七事式, or a volume name such as 小習 or 長板), otherwise to Other."
 }

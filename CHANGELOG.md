@@ -16,6 +16,28 @@ one-paragraph English summary; the details are in Japanese.
 - 統計の期間の任意指定、CSV の列選択
 - 流派パック(裏千家以外)の追加 ── [docs/school-packs.md](docs/school-packs.md) 参照
 
+## [0.8.1] - 2026-12-02
+
+**Summary.** The list of procedure notes follows the order of the textbooks (『点前教則』
+1–25, 七事式 1–8, then 四ヶ伝 and 奥伝). Every textbook procedure is listed; one without a
+note is a placeholder that opens the new-note form with its name, folder, lineage and
+sections filled in. Notes are matched to procedures more leniently (「茶箱 卯の花」 =
+卯の花点前, 「且座」 = 且座之式), which also improves the 手順 link on records. Notes that
+are not in the textbooks go under 四ヶ伝・奥伝・七事式 or a volume by their lineage, or under
+茶事・割稽古・その他. The folder view is still available.
+
+### 追加
+- **手順ノートの「教則本順」表示**(既定): 教則本の巻の順に、点前ごとにノートを並べます。ノートの無い点前は点線の「＋ 点前名」で表示し、
+  押すと題名・フォルダ・系統・節の入った「新しいノート」が開きます(始め方はそこで選びます)。中置・大炉・逆勝手・台目・向切・隅炉も巻として並びます。
+  見出しに「ノートあり n / m」。教則本にないノートは系統(lineage)で 四ヶ伝・奥伝・七事式 や巻の末尾に、割稽古・茶事・資料のフォルダはそれぞれの欄に。
+  「フォルダ別」に切り替えるとこれまでの一覧。
+- 流派パックに `curriculum`(教則本の構成)。裏千家パックは『点前教則』1〜25 巻・七事式 1〜8 巻の収録内容に合わせました(2026.12.2)。
+
+### 変更
+- ノートと点前の照らし合わせを緩くしました(全角半角・空白・「・」、先頭の「茶箱」、末尾の「之式」「点前」を無視。教則本の一覧にある別名も使う)。
+  記録の「手順」リンクと、ノートの画面の「この点前の記録」も同じ規則です。割稽古・茶事・資料のノートは点前に結び付けません。
+- 新しいノートで節を選ばずに作れる場合を追加(七事式など)。
+
 ## [0.8.0] - 2026-12-02
 
 **Summary.** The list of procedures now follows the 淡交社『裏千家茶道 点前教則』series
@@ -320,7 +342,8 @@ release builds for macOS, Windows and Linux.
   ホバーで表示。名前は日本語かアルファベットのどちらか一方だけでも登録できます。
 - アプリアイコン、macOS(Apple Silicon / Intel)・Windows・Linux 向けの配布ビルド。
 
-[Unreleased]: https://github.com/KenSuzukiRCNP/chanote/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/KenSuzukiRCNP/chanote/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/KenSuzukiRCNP/chanote/releases/tag/v0.8.1
 [0.8.0]: https://github.com/KenSuzukiRCNP/chanote/releases/tag/v0.8.0
 [0.7.0]: https://github.com/KenSuzukiRCNP/chanote/releases/tag/v0.7.0
 [0.6.2]: https://github.com/KenSuzukiRCNP/chanote/releases/tag/v0.6.2

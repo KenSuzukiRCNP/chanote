@@ -24,10 +24,18 @@ const mk = (id, kind, x, parent, sort, meta) => vocab.push({
   id, kind, ja: x.ja, romaji: x.romaji ?? null, en: x.en ?? null, parent_id: parent ?? null,
   sort, origin, archived: false, meta: meta ?? null,
 });
-mk(`school.${pack.id}`, "school", pack.name, null, 0, { version: pack.version });
 // ids are pack-scoped (see crates/chanote-core/src/pack.rs)
 const P = pack.id;
-const tid = (id) => `temae.${P}.${id}`, cid = (id) => `temae-cat.${P}.${id}`, tanaId = (id) => `tana.${P}.${id.replace(/^tana\./, "")}`;
+const tid = (id) => `temae.${P}.${id}`;
+const jaOf = (id) => pack.temae.find((t) => t.id === id)?.ja ?? "";
+const curriculum = (pack.curriculum ?? []).map((g) => ({
+  vol: g.vol ?? null, ja: g.ja, bucket: g.bucket, sections: g.sections ?? null,
+  items: g.items.map((it) => typeof it === "string"
+    ? { temae: tid(it), ja: jaOf(it), also: [], sections: null }
+    : { temae: it.temae ? tid(it.temae) : null, ja: it.ja ?? jaOf(it.temae), also: it.also ?? [], sections: it.sections ?? null }),
+}));
+mk(`school.${pack.id}`, "school", pack.name, null, 0, { version: pack.version, curriculum });
+const cid = (id) => `temae-cat.${P}.${id}`, tanaId = (id) => `tana.${P}.${id.replace(/^tana\./, "")}`;
 const axes = (a) => a ? { ...a, ...(a.tana && a.tana !== "-" && a.tana !== "?" ? { tana: tanaId(a.tana) } : {}) } : a;
 pack.categories.forEach((c, i) => mk(cid(c.id), "temae-cat", c, c.parent ? cid(c.parent) : null, i));
 pack.temae.forEach((t, i) => mk(tid(t.id), "temae", t, t.category ? cid(t.category) : null, i, {

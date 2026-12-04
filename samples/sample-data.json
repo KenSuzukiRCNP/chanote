@@ -14,7 +14,801 @@
    "origin": "pack:urasenke",
    "archived": false,
    "meta": {
-    "version": "2026.12.1"
+    "version": "2026.12.2",
+    "curriculum": [
+     {
+      "vol": "1",
+      "ja": "入門",
+      "bucket": "kyosoku",
+      "sections": [
+       "薄茶"
+      ],
+      "items": [
+       {
+        "temae": "temae.urasenke.bonryaku",
+        "ja": "盆略点前",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.chitose-bon",
+        "ja": "千歳盆点前",
+        "also": [],
+        "sections": null
+       }
+      ]
+     },
+     {
+      "vol": "2",
+      "ja": "薄茶点前",
+      "bucket": "kyosoku",
+      "sections": [
+       "風炉・薄茶",
+       "炉・薄茶"
+      ],
+      "items": [
+       {
+        "temae": "temae.urasenke.hiradate.usucha",
+        "ja": "薄茶点前",
+        "also": [
+         "薄茶・風炉",
+         "薄茶・炉"
+        ],
+        "sections": null
+       }
+      ]
+     },
+     {
+      "vol": "3",
+      "ja": "濃茶点前",
+      "bucket": "kyosoku",
+      "sections": [
+       "風炉・濃茶",
+       "炉・濃茶"
+      ],
+      "items": [
+       {
+        "temae": "temae.urasenke.hiradate.koicha",
+        "ja": "濃茶点前",
+        "also": [
+         "濃茶・風炉",
+         "濃茶・炉"
+        ],
+        "sections": null
+       }
+      ]
+     },
+     {
+      "vol": "4",
+      "ja": "炭手前",
+      "bucket": "kyosoku",
+      "sections": [
+       "風炉",
+       "炉"
+      ],
+      "items": [
+       {
+        "temae": "temae.urasenke.shozumi",
+        "ja": "初炭手前",
+        "also": [
+         "炭手前"
+        ],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.gozumi",
+        "ja": "後炭手前",
+        "also": [
+         "炭手前"
+        ],
+        "sections": null
+       }
+      ]
+     },
+     {
+      "vol": "5・6",
+      "ja": "棚",
+      "bucket": "kyosoku",
+      "sections": null,
+      "items": [
+       {
+        "temae": "temae.urasenke.tana-temae",
+        "ja": "棚点前",
+        "also": [],
+        "sections": null
+       }
+      ]
+     },
+     {
+      "vol": "7",
+      "ja": "中置",
+      "bucket": "kyosoku",
+      "sections": null,
+      "items": [
+       {
+        "temae": null,
+        "ja": "中置",
+        "also": [],
+        "sections": [
+         "中置・薄茶",
+         "中置・濃茶"
+        ]
+       }
+      ]
+     },
+     {
+      "vol": "8",
+      "ja": "立礼",
+      "bucket": "kyosoku",
+      "sections": [
+       "薄茶",
+       "濃茶"
+      ],
+      "items": [
+       {
+        "temae": "temae.urasenke.ryurei",
+        "ja": "立礼",
+        "also": [],
+        "sections": null
+       }
+      ]
+     },
+     {
+      "vol": "9",
+      "ja": "小習事 一",
+      "bucket": "kyosoku",
+      "sections": null,
+      "items": [
+       {
+        "temae": "temae.urasenke.kinindate",
+        "ja": "貴人点",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.kinin-kiyotsugu",
+        "ja": "貴人清次",
+        "also": [],
+        "sections": null
+       }
+      ]
+     },
+     {
+      "vol": "10",
+      "ja": "小習事 二",
+      "bucket": "kyosoku",
+      "sections": null,
+      "items": [
+       {
+        "temae": "temae.urasenke.chaire-kazari",
+        "ja": "茶入荘",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.chawan-kazari",
+        "ja": "茶碗荘",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.chashaku-kazari",
+        "ja": "茶杓荘",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.chasen-kazari",
+        "ja": "茶筅荘",
+        "also": [],
+        "sections": null
+       }
+      ]
+     },
+     {
+      "vol": "11",
+      "ja": "小習事 三",
+      "bucket": "kyosoku",
+      "sections": null,
+      "items": [
+       {
+        "temae": "temae.urasenke.nagao-chaire",
+        "ja": "長緒茶入",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.kasane-chawan",
+        "ja": "重茶碗",
+        "also": [],
+        "sections": null
+       }
+      ]
+     },
+     {
+      "vol": "12",
+      "ja": "小習事 四",
+      "bucket": "kyosoku",
+      "sections": null,
+      "items": [
+       {
+        "temae": "temae.urasenke.hana-shomou",
+        "ja": "花所望",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.sumi-shomou",
+        "ja": "炭所望",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.jiku-kazari",
+        "ja": "軸荘",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.tsubo-kazari",
+        "ja": "壺荘",
+        "also": [],
+        "sections": null
+       }
+      ]
+     },
+     {
+      "vol": "13",
+      "ja": "小習事 五",
+      "bucket": "kyosoku",
+      "sections": null,
+      "items": [
+       {
+        "temae": "temae.urasenke.tsutsumi-fukusa",
+        "ja": "包帛紗",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.irekodate",
+        "ja": "入子点",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.bon-kougou",
+        "ja": "盆香合",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.ootsu-bukuro",
+        "ja": "大津袋",
+        "also": [],
+        "sections": null
+       }
+      ]
+     },
+     {
+      "vol": "14",
+      "ja": "大炉",
+      "bucket": "kyosoku",
+      "sections": null,
+      "items": [
+       {
+        "temae": null,
+        "ja": "大炉",
+        "also": [],
+        "sections": [
+         "炉・薄茶",
+         "炉・濃茶"
+        ]
+       }
+      ]
+     },
+     {
+      "vol": "15",
+      "ja": "逆勝手",
+      "bucket": "kyosoku",
+      "sections": null,
+      "items": [
+       {
+        "temae": null,
+        "ja": "逆勝手",
+        "also": [],
+        "sections": null
+       }
+      ]
+     },
+     {
+      "vol": "16",
+      "ja": "台目",
+      "bucket": "kyosoku",
+      "sections": null,
+      "items": [
+       {
+        "temae": null,
+        "ja": "台目",
+        "also": [
+         "台目切"
+        ],
+        "sections": [
+         "風炉・薄茶",
+         "炉・薄茶",
+         "炉・濃茶"
+        ]
+       }
+      ]
+     },
+     {
+      "vol": "17",
+      "ja": "向切",
+      "bucket": "kyosoku",
+      "sections": null,
+      "items": [
+       {
+        "temae": null,
+        "ja": "向切",
+        "also": [],
+        "sections": [
+         "炉・薄茶",
+         "炉・濃茶"
+        ]
+       }
+      ]
+     },
+     {
+      "vol": "18",
+      "ja": "隅炉",
+      "bucket": "kyosoku",
+      "sections": null,
+      "items": [
+       {
+        "temae": null,
+        "ja": "隅炉",
+        "also": [],
+        "sections": [
+         "炉・薄茶",
+         "炉・濃茶"
+        ]
+       }
+      ]
+     },
+     {
+      "vol": "19",
+      "ja": "応用点前",
+      "bucket": "kyosoku",
+      "sections": null,
+      "items": [
+       {
+        "temae": "temae.urasenke.hiradate.tsuzuki",
+        "ja": "続き薄茶",
+        "also": [
+         "続き薄"
+        ],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.nagashidate",
+        "ja": "流し点",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.meisuidate",
+        "ja": "名水点",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.arai-chakin",
+        "ja": "洗い茶巾",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.habuta",
+        "ja": "葉蓋",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.tsutsu-chawan",
+        "ja": "筒茶碗",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.washin-dana",
+        "ja": "和親棚",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.zarei-dana",
+        "ja": "座礼棚",
+        "also": [],
+        "sections": null
+       }
+      ]
+     },
+     {
+      "vol": "20・21",
+      "ja": "茶箱",
+      "bucket": "kyosoku",
+      "sections": [
+       "薄茶"
+      ],
+      "items": [
+       {
+        "temae": "temae.urasenke.unohana",
+        "ja": "卯の花点前",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.wakei",
+        "ja": "和敬点前",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.shikishidate",
+        "ja": "色紙点前",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.yuki",
+        "ja": "雪点前",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.tsuki",
+        "ja": "月点前",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.hana",
+        "ja": "花点前",
+        "also": [],
+        "sections": null
+       }
+      ]
+     },
+     {
+      "vol": "22・23",
+      "ja": "長板",
+      "bucket": "kyosoku",
+      "sections": null,
+      "items": [
+       {
+        "temae": "temae.urasenke.nagaita-so",
+        "ja": "長板総荘",
+        "also": [
+         "長板"
+        ],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.nagaita-futatsu",
+        "ja": "長板二つ置",
+        "also": [],
+        "sections": [
+         "風炉・薄茶",
+         "風炉・濃茶"
+        ]
+       }
+      ]
+     },
+     {
+      "vol": "24・25",
+      "ja": "台子",
+      "bucket": "kyosoku",
+      "sections": null,
+      "items": [
+       {
+        "temae": "temae.urasenke.daisu-temae",
+        "ja": "台子点前",
+        "also": [],
+        "sections": null
+       }
+      ]
+     },
+     {
+      "vol": "七事式 1",
+      "ja": "花月",
+      "bucket": "shichijishiki",
+      "sections": [],
+      "items": [
+       {
+        "temae": "temae.urasenke.kagetsu.hira",
+        "ja": "平花月之式",
+        "also": [
+         "花月之式",
+         "花月"
+        ],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.kagetsu.sumi",
+        "ja": "炭付花月之式",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.kagetsu.koicha",
+        "ja": "濃茶付花月之式",
+        "also": [
+         "濃茶付き花月之式"
+        ],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.kagetsu.musubi-fukusa",
+        "ja": "結び帛紗花月之式",
+        "also": [],
+        "sections": null
+       }
+      ]
+     },
+     {
+      "vol": "七事式 2",
+      "ja": "花月",
+      "bucket": "shichijishiki",
+      "sections": [],
+      "items": [
+       {
+        "temae": "temae.urasenke.kagetsu.tsubokazari",
+        "ja": "壺荘付花月之式",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.kagetsu.jikukazari",
+        "ja": "軸荘付花月之式",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.kagetsu.kou",
+        "ja": "香付花月之式",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.kagetsu.nagekomi",
+        "ja": "投込み花月之式",
+        "also": [
+         "投げ込み花月之式"
+        ],
+        "sections": null
+       }
+      ]
+     },
+     {
+      "vol": "七事式 3",
+      "ja": "花月",
+      "bucket": "shichijishiki",
+      "sections": [],
+      "items": [
+       {
+        "temae": "temae.urasenke.kagetsu.kinin-kiyotsugu",
+        "ja": "貴人清次花月之式",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.kagetsu.kinin-kiyotsugu-koicha",
+        "ja": "貴人清次濃茶付花月之式",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.kagetsu.yojohan",
+        "ja": "四畳半花月之式",
+        "also": [],
+        "sections": null
+       }
+      ]
+     },
+     {
+      "vol": "七事式 4",
+      "ja": "且座・員茶",
+      "bucket": "shichijishiki",
+      "sections": [],
+      "items": [
+       {
+        "temae": "temae.urasenke.shaza",
+        "ja": "且座之式",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.shaza.higashi-kinin",
+        "ja": "東貴人且座之式",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.kazucha",
+        "ja": "員茶之式",
+        "also": [],
+        "sections": null
+       }
+      ]
+     },
+     {
+      "vol": "七事式 5",
+      "ja": "茶カブキ・一二三・廻り花・廻り炭",
+      "bucket": "shichijishiki",
+      "sections": [],
+      "items": [
+       {
+        "temae": "temae.urasenke.chakabuki",
+        "ja": "茶カブキ之式",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.ichinisan",
+        "ja": "一二三之式",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.mawari-bana",
+        "ja": "廻り花之式",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.mawari-zumi",
+        "ja": "廻り炭之式",
+        "also": [],
+        "sections": null
+       }
+      ]
+     },
+     {
+      "vol": "七事式 6",
+      "ja": "花寄・仙遊",
+      "bucket": "shichijishiki",
+      "sections": [],
+      "items": [
+       {
+        "temae": "temae.urasenke.hanayose",
+        "ja": "花寄之式",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.sen-yu",
+        "ja": "仙遊之式",
+        "also": [],
+        "sections": null
+       }
+      ]
+     },
+     {
+      "vol": "七事式 7",
+      "ja": "雪月花・法磨",
+      "bucket": "shichijishiki",
+      "sections": [],
+      "items": [
+       {
+        "temae": "temae.urasenke.setsugekka",
+        "ja": "雪月花之式",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.homa",
+        "ja": "法磨之式",
+        "also": [],
+        "sections": null
+       }
+      ]
+     },
+     {
+      "vol": "七事式 8",
+      "ja": "三友・唱和",
+      "bucket": "shichijishiki",
+      "sections": [],
+      "items": [
+       {
+        "temae": "temae.urasenke.sanyu",
+        "ja": "三友之式",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.shouwa",
+        "ja": "唱和之式",
+        "also": [],
+        "sections": null
+       }
+      ]
+     },
+     {
+      "vol": null,
+      "ja": "四ヶ伝",
+      "bucket": "shikaden",
+      "sections": null,
+      "items": [
+       {
+        "temae": "temae.urasenke.satsubako",
+        "ja": "茶通箱",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.wakin",
+        "ja": "和巾",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.karamono",
+        "ja": "唐物",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.bondate",
+        "ja": "盆点",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.dai-tenmoku",
+        "ja": "台天目",
+        "also": [],
+        "sections": null
+       }
+      ]
+     },
+     {
+      "vol": null,
+      "ja": "奥伝",
+      "bucket": "okuden",
+      "sections": null,
+      "items": [
+       {
+        "temae": "temae.urasenke.gyo-no-gyo",
+        "ja": "行之行台子",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.daien-no-so",
+        "ja": "大円之草",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.shin-no-gyo",
+        "ja": "真之行台子",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.daien-no-shin",
+        "ja": "大円之真",
+        "also": [],
+        "sections": null
+       },
+       {
+        "temae": "temae.urasenke.shin-no-sumi",
+        "ja": "真之炭",
+        "also": [],
+        "sections": null
+       }
+      ]
+     }
+    ]
    }
   },
   {

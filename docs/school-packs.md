@@ -71,6 +71,27 @@ that procedure instead — so 長板総荘 is counted as 長板総荘, not as �
     tana_from: [nagaita.so, nagaita]
 ```
 
+### Textbook order (curriculum)
+
+`curriculum` lists the school's textbooks in order, for the list of procedure notes:
+every item is shown, and items without a note are placeholders that start one. A group
+is a volume (or several volumes); `bucket` is `kyosoku`, `shichijishiki`, `shikaden` or
+`okuden`. An item is a temae id, or `{ temae, ja, also, sections }` — `ja` alone names
+something that is not a procedure of its own (中置, 大炉), `also` lists other names a note
+may have, `sections` the variant sections a new note starts with (default: the group's
+`sections`, else 風炉/炉 × 薄茶/濃茶; `[]` for none).
+
+```yaml
+curriculum:
+  - { vol: "1", ja: 入門, bucket: kyosoku, sections: [薄茶], items: [bonryaku, chitose-bon] }
+  - vol: "4"
+    ja: 炭手前
+    bucket: kyosoku
+    sections: [風炉, 炉]
+    items: [{ temae: shozumi, also: [炭手前] }, { temae: gozumi, also: [炭手前] }]
+  - { vol: "7", ja: 中置, bucket: kyosoku, items: [{ ja: 中置, sections: [中置・薄茶, 中置・濃茶] }] }
+```
+
 ### Ids in the app
 
 Inside the app, ids are scoped by pack: `hiradate` in `omotesenke.yaml` becomes

@@ -5,6 +5,7 @@ import { parseNote } from "./parse";
 import { buildVault, type Vault } from "./refs";
 import { get, vocab } from "$lib/vocab.svelte";
 import type { Vocab } from "$lib/types";
+import { curriculumOf, itemKeys, nameKey, noteKeys } from "./curriculum";
 
 export const notes = $state({
   /** vault folder, null when not configured */
@@ -94,18 +95,22 @@ export function obsidianUrl(path: string): string | null {
 
 // ---- link with practice records ----------------------------------------------------
 
-const clean = (s: string) => s.normalize("NFKC").replace(/[\s・]/g, "");
+const SIDE = ["割稽古", "茶事", "資料"];
 
-/** The note whose title, file name or alias equals the temae's name (or its base's). */
+/** The note whose title, file name or alias matches the temae's name (or its base's),
+ *  leniently (see curriculum.ts nameKey), including the other names the textbook list gives. */
 export function noteForTemae(temaeId: string | null | undefined): NoteDoc | null {
   void notes.version;
   const v = get(temaeId);
   if (!v) return null;
-  const names = [v.ja];
+  const ids = [v.id];
   const base = (v.meta as Record<string, unknown> | null)?.alias_of;
-  if (typeof base === "string" && get(base)) names.push(get(base)!.ja);
-  for (const n of names.map(clean)) {
-    const d = index.docs.find((d) => !d.path.startsWith("_") && [d.title, d.name, ...d.aliases].some((x) => clean(x) === n));
+  if (typeof base === "string" && get(base)) ids.push(base);
+  const cur = curriculumOf(vocab.byKind["school"] ?? []).flatMap((g) => g.items);
+  const docs = index.docs.filter((d) => !d.path.startsWith("_") && !SIDE.includes(d.folder));
+  for (const id of ids) {
+    const keys = [nameKey(get(id)!.ja), ...cur.filter((it) => it.temae === id).flatMap(itemKeys)];
+    const d = docs.find((d) => { const nk = noteKeys(d); return keys.some((k) => nk.has(k)); });
     if (d) return d;
   }
   return null;
@@ -113,8 +118,11 @@ export function noteForTemae(temaeId: string | null | undefined): NoteDoc | null
 
 /** Temae vocab rows matching a note (title / name / aliases). */
 export function temaeForNote(doc: NoteDoc): Vocab[] {
-  const keys = new Set([doc.title, doc.name, ...doc.aliases].map(clean));
-  return (vocab.byKind["temae"] ?? []).filter((v) => keys.has(clean(v.ja)));
+  if (SIDE.includes(doc.folder)) return [];
+  const keys = noteKeys(doc);
+  const cur = curriculumOf(vocab.byKind["school"] ?? []).flatMap((g) => g.items);
+  return (vocab.byKind["temae"] ?? []).filter((v) =>
+    keys.has(nameKey(v.ja)) || cur.some((it) => it.temae === v.id && itemKeys(it).some((k) => keys.has(k))));
 }
 
 /** Read the current file, apply `fn`, write it back (backup in _履歴, mtime guard). */

@@ -10,6 +10,13 @@
 #                          modifiers = axis values applied on top of the target's defaults
 #   tana / hearth          plain lists; `parent` for grouping (e.g. daisu variants)
 #   event_kinds            kinds of 茶事 / 茶会 selectable on a record; `form` is chaji | chakai
+#   curriculum             the order of the textbooks, for the list of procedure notes: groups
+#                          (`vol` = volume number(s), `ja` = title, `bucket` = kyosoku |
+#                          shichijishiki | shikaden | okuden) of items. An item is a temae id,
+#                          or { temae, ja, also, sections }: `ja` names an item that is not a
+#                          temae (中置, 大炉 …), `also` lists other names a note may have, and
+#                          `sections` the variant sections a new note starts with (default:
+#                          the group's `sections`, else 風炉/炉 × 薄茶/濃茶).
 #   tana_from              (temae) the shelves this procedure is done with: a list of tana ids
 #                          (a group id includes its children). The record's shelf is chosen
 #                          from these; a basic procedure (平点前, `tana_switch: true`) recorded
@@ -30,7 +37,7 @@
 # Ids are stable identifiers, never shown to users. Do not rename; archive instead.
 
 id: urasenke
-version: "2026.12.1"
+version: "2026.12.2"
 name: { ja: 裏千家, romaji: Urasenke, en: Urasenke school }
 
 categories:
@@ -668,6 +675,72 @@ temae:
     en: Hanayose (everyone arranges flowers)
     category: shichijishiki
     defaults: { tea: "-", tana: "-" }
+
+
+# ---- 教則本の順（手順ノートの一覧） ------------------------------------------
+# 淡交社『裏千家茶道 点前教則』1–25 巻と 七事式 1–8 巻の収録内容（裏表紙前の一覧）、
+# 続いて 四ヶ伝・奥伝。
+curriculum:
+  - { vol: "1", ja: 入門, bucket: kyosoku, sections: [薄茶], items: [bonryaku, chitose-bon] }
+  - vol: "2"
+    ja: 薄茶点前
+    bucket: kyosoku
+    sections: [風炉・薄茶, 炉・薄茶]
+    items: [{ temae: hiradate.usucha, also: [薄茶・風炉, 薄茶・炉] }]
+  - vol: "3"
+    ja: 濃茶点前
+    bucket: kyosoku
+    sections: [風炉・濃茶, 炉・濃茶]
+    items: [{ temae: hiradate.koicha, also: [濃茶・風炉, 濃茶・炉] }]
+  - vol: "4"
+    ja: 炭手前
+    bucket: kyosoku
+    sections: [風炉, 炉]
+    items: [{ temae: shozumi, also: [炭手前] }, { temae: gozumi, also: [炭手前] }]
+  - { vol: "5・6", ja: 棚, bucket: kyosoku, items: [tana-temae] }
+  - vol: "7"
+    ja: 中置
+    bucket: kyosoku
+    items: [{ ja: 中置, sections: [中置・薄茶, 中置・濃茶] }]
+  - { vol: "8", ja: 立礼, bucket: kyosoku, sections: [薄茶, 濃茶], items: [ryurei] }
+  - { vol: "9", ja: 小習事 一, bucket: kyosoku, items: [kinindate, kinin-kiyotsugu] }
+  - { vol: "10", ja: 小習事 二, bucket: kyosoku, items: [chaire-kazari, chawan-kazari, chashaku-kazari, chasen-kazari] }
+  - { vol: "11", ja: 小習事 三, bucket: kyosoku, items: [nagao-chaire, kasane-chawan] }
+  - { vol: "12", ja: 小習事 四, bucket: kyosoku, items: [hana-shomou, sumi-shomou, jiku-kazari, tsubo-kazari] }
+  - { vol: "13", ja: 小習事 五, bucket: kyosoku, items: [tsutsumi-fukusa, irekodate, bon-kougou, ootsu-bukuro] }
+  - { vol: "14", ja: 大炉, bucket: kyosoku, items: [{ ja: 大炉, sections: [炉・薄茶, 炉・濃茶] }] }
+  - { vol: "15", ja: 逆勝手, bucket: kyosoku, items: [{ ja: 逆勝手 }] }
+  - { vol: "16", ja: 台目, bucket: kyosoku, items: [{ ja: 台目, also: [台目切], sections: [風炉・薄茶, 炉・薄茶, 炉・濃茶] }] }
+  - { vol: "17", ja: 向切, bucket: kyosoku, items: [{ ja: 向切, sections: [炉・薄茶, 炉・濃茶] }] }
+  - { vol: "18", ja: 隅炉, bucket: kyosoku, items: [{ ja: 隅炉, sections: [炉・薄茶, 炉・濃茶] }] }
+  - vol: "19"
+    ja: 応用点前
+    bucket: kyosoku
+    items:
+      - { temae: hiradate.tsuzuki, also: [続き薄] }
+      - nagashidate
+      - meisuidate
+      - arai-chakin
+      - habuta
+      - tsutsu-chawan
+      - washin-dana
+      - zarei-dana
+  - { vol: "20・21", ja: 茶箱, bucket: kyosoku, sections: [薄茶], items: [unohana, wakei, shikishidate, yuki, tsuki, hana] }
+  - vol: "22・23"
+    ja: 長板
+    bucket: kyosoku
+    items: [{ temae: nagaita-so, also: [長板] }, { temae: nagaita-futatsu, sections: [風炉・薄茶, 風炉・濃茶] }]
+  - { vol: "24・25", ja: 台子, bucket: kyosoku, items: [daisu-temae] }
+  - { vol: "七事式 1", ja: 花月, bucket: shichijishiki, sections: [], items: [{ temae: kagetsu.hira, also: [花月之式, 花月] }, kagetsu.sumi, { temae: kagetsu.koicha, also: [濃茶付き花月之式] }, kagetsu.musubi-fukusa] }
+  - { vol: "七事式 2", ja: 花月, bucket: shichijishiki, sections: [], items: [kagetsu.tsubokazari, kagetsu.jikukazari, kagetsu.kou, { temae: kagetsu.nagekomi, also: [投げ込み花月之式] }] }
+  - { vol: "七事式 3", ja: 花月, bucket: shichijishiki, sections: [], items: [kagetsu.kinin-kiyotsugu, kagetsu.kinin-kiyotsugu-koicha, kagetsu.yojohan] }
+  - { vol: "七事式 4", ja: 且座・員茶, bucket: shichijishiki, sections: [], items: [shaza, shaza.higashi-kinin, kazucha] }
+  - { vol: "七事式 5", ja: 茶カブキ・一二三・廻り花・廻り炭, bucket: shichijishiki, sections: [], items: [chakabuki, ichinisan, mawari-bana, mawari-zumi] }
+  - { vol: "七事式 6", ja: 花寄・仙遊, bucket: shichijishiki, sections: [], items: [hanayose, sen-yu] }
+  - { vol: "七事式 7", ja: 雪月花・法磨, bucket: shichijishiki, sections: [], items: [setsugekka, homa] }
+  - { vol: "七事式 8", ja: 三友・唱和, bucket: shichijishiki, sections: [], items: [sanyu, shouwa] }
+  - { ja: 四ヶ伝, bucket: shikaden, items: [satsubako, wakin, karamono, bondate, dai-tenmoku] }
+  - { ja: 奥伝, bucket: okuden, items: [gyo-no-gyo, daien-no-so, shin-no-gyo, daien-no-shin, shin-no-sumi] }
 
 tana:
   # Starting list — please review/extend in the app's list editor. Ids follow the romaji.

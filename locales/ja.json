@@ -470,5 +470,20 @@
   "attach.big": "大きなファイル({size})です。同期フォルダの容量と同期時間に注意してください。",
   "attach.cannotOpen": "この形式は iPhone では開けません。Mac で開いてください。",
   "home.withChakaiki": "茶会記あり",
-  "common.close": "閉じる"
+  "common.close": "閉じる",
+  "notes.view.book": "教則本順",
+  "notes.view.folder": "フォルダ別",
+  "notes.bucket.kyosoku": "教則本",
+  "notes.bucket.shichijishiki": "七事式",
+  "notes.bucket.shikaden": "四ヶ伝",
+  "notes.bucket.okuden": "奥伝",
+  "notes.bucket.chaji": "茶事",
+  "notes.bucket.warigeiko": "割稽古",
+  "notes.bucket.other": "その他",
+  "notes.haveOf": "ノートあり {have} / {total}",
+  "notes.notInBook": "教則本にないノート",
+  "notes.placeholderHelp": "まだノートがありません。クリックすると、この点前の新しいノートを作ります(始め方は作るときに選びます)",
+  "notes.byLineage": "系統より",
+  "notes.byLineageHelp": "教則本の点前名とは一致しませんが、系統(lineage)によりここに置いています",
+  "notes.bookHelp": "点前の名前とノートの題名・ファイル名・別名(aliases)を照らし合わせています。一つのノートで複数の点前をまとめる場合や名前が違う場合は、ノートの別名に点前名を加えてください。教則本にないノートは、系統(lineage)が「四ヶ伝」「奥伝」「七事式」や巻の名前(例: 小習、長板)ならそこに、そうでなければ「その他」に並びます。"
 }

@@ -1,20 +1,25 @@
 <script lang="ts">
   // Start a new note: empty skeleton, refer to a base note phase by phase, or copy a note.
   // The file is created in the vault and opened in Obsidian for writing.
+  import { untrack } from "svelte";
   import { api } from "$lib/api";
   import { t } from "$lib/i18n.svelte";
   import { notes, loadNotes, userDocs, writeNote, stampNow, obsidianUrl } from "$lib/notes/store.svelte";
   import { variants } from "$lib/notes/parse";
   import { buildNewNote, type StartFrom } from "$lib/notes/template";
+  import type { NewNotePreset } from "$lib/notes/curriculum";
 
-  let { onclose }: { onclose: () => void } = $props();
+  let { onclose, preset = null }: { onclose: () => void; preset?: NewNotePreset | null } = $props();
 
   const SECTIONS = ["風炉・薄茶", "風炉・濃茶", "炉・薄茶", "炉・濃茶"];
-  let title = $state("");
-  let folder = $state("点前");
-  let lineage = $state("");
-  let secs = $state<string[]>(["風炉・濃茶", "炉・濃茶"]);
-  let extra = $state("");
+  // a textbook placeholder fills in its name, folder, lineage and sections
+  const p0 = untrack(() => preset);
+  let title = $state(p0?.title ?? "");
+  let folder = $state(p0?.folder ?? "点前");
+  let lineage = $state(p0?.lineage ?? "");
+  let secs = $state<string[]>(p0 ? p0.sections.filter((s) => SECTIONS.includes(s)) : ["風炉・濃茶", "炉・濃茶"]);
+  let extra = $state(p0 ? p0.sections.filter((s) => !SECTIONS.includes(s)).join("、") : "");
+  const sectionsOptional = !!p0 && p0.sections.length === 0;
   let from = $state<StartFrom>("base");
   let source = $state("");
   let openAfter = $state(true);
@@ -34,7 +39,7 @@
     msg = null;
     if (!title.trim()) { msg = t("notes.new.needTitle"); return; }
     const sections = [...secs, ...extra.split(/[,、\n]/).map((s) => s.trim()).filter(Boolean)];
-    if (from !== "copy" && !sections.length) { msg = t("notes.new.needSection"); return; }
+    if (from !== "copy" && !sections.length && !sectionsOptional) { msg = t("notes.new.needSection"); return; }
     busy = true;
     try {
       const src = source ? userDocs().find((d) => d.path === source) ?? null : null;
