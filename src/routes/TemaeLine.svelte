@@ -19,6 +19,12 @@
     if (!choices || choices.length < 2 || !temae.tana_id || temae.tana_id === "?") return "";
     return term(get(temae.tana_id));
   });
+  // 役 other than 正客・詰 (already in the role badge)
+  const myYaku = $derived((temae.my_yaku ?? []).filter((y) => y !== "shokyaku" && y !== "tsume")
+    .map((y) => (["kinin", "kiyotsugu"].includes(y) ? t("yaku." + y) : y)));
+  // 内訳 lines I did: "貴人清次 濃茶点前 ×2"
+  const myParts = $derived((temae.parts ?? []).filter((x) => x.by_me)
+    .map((x) => `${term(get(x.temae_alias_id ?? x.temae_id)) || x.temae_free || "?"}${x.count > 1 ? " ×" + x.count : ""}`));
   const host = $derived(
     temae.host_id === vocab.selfId ? t("temae.myRole") : term(get(temae.host_id)) || temae.host_free || "",
   );
@@ -55,3 +61,9 @@
 {:else if temae.my_role_note}
   <span class="text-xs rounded px-1 bg-stone-100 text-stone-600">{temae.my_role_note}</span>
 {/if}
+{#each myYaku as y}
+  <span class="text-xs rounded px-1 bg-amber-50 text-amber-900 border border-amber-200">{y}</span>
+{/each}
+{#each myParts as x}
+  <span class="text-xs rounded px-1 border border-matcha/40 text-matcha-deep" title={t("parts.mine")}>{x}</span>
+{/each}

@@ -109,8 +109,8 @@ adds it.
 | `hearth` | `ro`, `furo`, `binkake`, `nakaoki`, `tsurigama`, `dairo`, `sukigi`, `other` |
 | `katte` | `jun`, `gyaku` |
 | `room` | `koma`, `yojohan`, `hiroma` |
-| `kinin` | `"-"`, `kinindate`, `kiyotsugu` |
-| `tsukimono` | list of add-ons (used for kagetsu variants) |
+| `kinin` | `"-"`, `kinindate`, `kiyotsugu` — the procedure has a 貴人 seat (and a 清次); since v0.9 a hint for the participants, not a field of the record |
+| `tsukimono` | list of add-ons (used for kagetsu variants); `koicha` / `sumi` also start a breakdown line (who made the thick tea / charcoal) |
 
 Defaults are suggestions — the user can always change them on the record.
 

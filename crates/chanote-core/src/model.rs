@@ -97,8 +97,16 @@ pub struct ResolvedTemae {
 pub const SESSION_FORMS: &[&str] = &["temae", "chaji", "chakai", "koshukai", "?"];
 /// My role at an event or in a temae. `tsume` = last guest (お詰).
 pub const MY_ROLES: &[&str] = &["teishu", "hanto", "mizuya", "shokyaku", "kyaku", "tsume", "kengaku", "-"];
-/// Roles in the session roster.
-pub const SESSION_ROLES: &[&str] = &["teacher", "host", "guest", "hanto", "mizuya", "kengaku"];
+/// Roles in the session roster. Roles other than teacher / member are used for 茶事・茶会;
+/// `member` = was there (lessons, 講習会), a candidate for the rows' participants.
+pub const SESSION_ROLES: &[&str] = &["teacher", "host", "guest", "hanto", "mizuya", "kengaku", "member"];
+/// Stance of a participant in a temae row (v0.9). `?` = unknown.
+pub const TEMAE_ROLES: &[&str] = &["teishu", "hanto", "mizuya", "kyaku", "kengaku", "?"];
+/// 役 with a fixed meaning (others are free text): 貴人, 清次, 正客, 詰.
+pub const YAKU_FIXED: &[&str] = &["kinin", "kiyotsugu", "shokyaku", "tsume"];
+/// Current format of the people data in a session (v0.9: participants incl. self and host,
+/// 役, 内訳). Records with a lower value are converted on save (see people.rs).
+pub const PEOPLE_FORMAT: i64 = 2;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Session {
@@ -134,6 +142,10 @@ pub struct Session {
     pub persons: Vec<SessionPerson>,
     #[serde(default)]
     pub temae: Vec<Temae>,
+    /// Format of the people data: 0/1 = before v0.9 (host and my role as fields of a temae
+    /// row), 2 = v0.9 (everyone in `persons`). See `PEOPLE_FORMAT`.
+    #[serde(default)]
+    pub format: i64,
     /// Pre-v0.4 field (schema ≤ 2 exports): keiko | koshukai | honban. Only read, never written.
     #[serde(default, skip_serializing)]
     pub kind: Option<String>,
@@ -167,14 +179,16 @@ impl Default for Session {
             note: None,
             persons: vec![],
             temae: vec![],
+            // 0: values built in code are converted like old records (tests rely on it)
+            format: 0,
             kind: None,
         }
     }
 }
 
-/// One line of the session roster. `teacher` rows are the teachers present; the others
-/// (host | guest | hanto | mizuya | kengaku) are inherited by temae rows that list no
-/// participants of their own.
+/// One line of the session roster. `teacher` rows are the teachers present; `member` rows
+/// list who was there (lessons). At 茶事・茶会 the others (host | guest | hanto | mizuya |
+/// kengaku) are inherited by temae rows that list no participants of their own.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct SessionPerson {
     pub person_id: Option<String>,
@@ -182,8 +196,12 @@ pub struct SessionPerson {
     pub role: String,
     #[serde(default)]
     pub seat: Option<i64>,
-    #[serde(default)]
+    /// Before v0.9: お詰. Now the 役 `tsume`; read, converted, never written.
+    #[serde(default, skip_serializing)]
     pub is_last: bool,
+    /// 役 (see `YAKU_FIXED`; other values are free text)
+    #[serde(default)]
+    pub yaku: Vec<String>,
     #[serde(default)]
     pub role_note: Option<String>,
 }
@@ -196,18 +214,31 @@ pub struct Temae {
     pub temae_id: Option<String>,
     pub temae_alias_id: Option<String>,
     pub temae_free: Option<String>,
+    /// Derived (v0.9): the participant with role teishu. Filled on save and load; ignored as
+    /// input except when converting records from before v0.9 (`Session.format` < 2).
+    #[serde(default)]
     pub host_id: Option<String>,
+    #[serde(default)]
     pub host_free: Option<String>,
     pub teacher_id: Option<String>,
-    pub my_role: Option<String>, // see MY_ROLES
+    /// Derived (v0.9) from the user's participant row: teishu | hanto | mizuya | shokyaku |
+    /// kyaku | tsume | kengaku (see MY_ROLES), with seat, note and 役. Same rule as host_id.
+    #[serde(default)]
+    pub my_role: Option<String>,
+    #[serde(default)]
     pub my_role_note: Option<String>,
+    #[serde(default)]
     pub my_seat: Option<i64>,
+    #[serde(default)]
+    pub my_yaku: Vec<String>,
     pub hearth: Option<String>,
     pub katte: Option<String>,
     pub room: Option<String>,
     pub tea: Option<String>,
     pub tana_id: Option<String>,
     pub tana_free: Option<String>,
+    /// Before v0.9: 貴人 axis of the row. Read only (dropped on conversion).
+    #[serde(default, skip_serializing)]
     pub kinin: Option<String>,
     /// How the sunken hearth is cut (炉の切り方): yojohan (四畳半切) | sumiro (隅炉) |
     /// mukogiri (向切) | daimegiri (台目切) | "?". Only for 炉; with 勝手 it gives the 八炉.
@@ -218,19 +249,58 @@ pub struct Temae {
     pub persons: Vec<TemaePerson>,
     #[serde(default)]
     pub tsukimono: Vec<String>,
+    /// 内訳: procedures done inside this row (七事式) and who did them.
+    #[serde(default)]
+    pub parts: Vec<TemaePart>,
     #[serde(default)]
     pub tools: Vec<TemaeTool>,
 }
 
+/// A participant of a temae row. The user is the row whose person_id is the self person.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct TemaePerson {
     pub person_id: Option<String>,
     pub name_free: Option<String>,
-    pub role: String, // kyaku | hanto | mizuya | kengaku
-    pub seat: Option<i64>,
+    /// teishu | hanto | mizuya | kyaku | kengaku | ? (see TEMAE_ROLES)
+    pub role: String,
     #[serde(default)]
+    pub seat: Option<i64>,
+    /// Before v0.9: お詰. Now the 役 `tsume`; read, converted, never written.
+    #[serde(default, skip_serializing)]
     pub is_last: bool,
+    #[serde(default)]
+    pub yaku: Vec<String>,
+    #[serde(default)]
     pub role_note: Option<String>,
+}
+
+/// One line of a row's 内訳: a procedure done inside it (濃茶 in 濃茶付花月, the 花's 薄茶 …).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct TemaePart {
+    /// Procedure as chosen (main or alias); on save split into main + alias.
+    pub temae_id: Option<String>,
+    #[serde(default)]
+    pub temae_alias_id: Option<String>,
+    #[serde(default)]
+    pub temae_free: Option<String>,
+    /// Who did it: a person, a free name, or only a role of this row (by_role).
+    #[serde(default)]
+    pub person_id: Option<String>,
+    #[serde(default)]
+    pub name_free: Option<String>,
+    #[serde(default)]
+    pub by_role: Option<String>,
+    #[serde(default = "one")]
+    pub count: i64,
+    #[serde(default)]
+    pub note: Option<String>,
+    /// Derived on save: done by the user.
+    #[serde(default)]
+    pub by_me: bool,
+}
+
+fn one() -> i64 {
+    1
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]

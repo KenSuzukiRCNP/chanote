@@ -26,7 +26,7 @@ input, textarea, select { -webkit-user-select: text; user-select: text; }
 .label { @apply text-xs text-stone-500 mb-0.5; }
 .field { @apply rounded-md border border-line bg-white px-2 py-1 text-sm w-full; }
 /* participant / roster line: 7 fields on one row on wide screens, two rows on phones */
-.person-row { @apply grid grid-cols-[3rem_1fr_6rem_auto] md:grid-cols-[3rem_1fr_1fr_6rem_auto_1fr_auto] gap-1 items-center mb-1; }
+.person-row { @apply grid grid-cols-[3rem_1fr_6rem_auto] md:grid-cols-[3rem_1fr_1fr_6rem_1.3fr_1fr_auto] gap-1 items-center mb-1; }
 }
 
 /* Phones: 16px inputs stop iOS Safari/WKWebView from zooming into fields; a little

@@ -1,13 +1,14 @@
 // In-memory stand-in for the Rust backend, used only when running `npm run dev`
 // in a plain browser. Enough to click through the UI; not a faithful copy.
 
-import type { Attachment, CoverageRow, CrossCell, EventRow, MonthlyRow, Session, SessionFilter, SessionSummary, Vocab } from "./types";
+import type { Attachment, CoverageRow, CrossCell, EventRow, MonthlyRow, Session, SessionFilter, SessionSummary, Vocab, YakuRow } from "./types";
+import { derive, effective } from "./people";
 import sample from "../../samples/sample-data.json";
 
 const attachments: Attachment[] = [];
 const profiles = { profiles: [{ id: "default", name: "Me" }, { id: "anna", name: "Anna" }], current: "default", ask_on_start: false };
 let nextAtt = 1;
-const AXES = ["temae", "alias", "hearth", "hearth_group", "tana", "tea", "katte", "room", "kinin", "host", "teacher", "place", "my_role", "year", "form", "event_kind", "practice", "session_my_role", "ro_kiri"];
+const AXES = ["temae", "alias", "hearth", "hearth_group", "tana", "tea", "katte", "room", "host", "teacher", "place", "my_role", "year", "form", "event_kind", "practice", "session_my_role", "ro_kiri"];
 function hg(h: string | null) { return h === "ro" || h === "dairo" || h === "tsurigama" || h === "sukigi" ? "ro" : h === "furo" || h === "nakaoki" ? "furo" : "other"; }
 function rg(r: string | null) { return r === "teishu" ? "host" : r == null || r === "-" ? "absent" : "other"; }
 // 1x1 grey png
@@ -24,10 +25,9 @@ for (const s of sample.sessions as unknown as Session[]) {
   sessions.set(nextId++, copy);
 }
 
-/** participants of a temae: its own, or the session roster (minus host / teacher) */
+/** participants of a temae other than me and the host: its own, or (茶事・茶会) the roster */
 function effPersons(s: Session, t: Session["temae"][number]) {
-  if (t.persons.length) return t.persons;
-  return s.persons.filter((p) => p.role !== "teacher" && p.role !== "host").map((p) => ({ ...p, role: p.role === "guest" ? "kyaku" : p.role }));
+  return effective(s, t, "person.self").filter((p) => p.person_id !== "person.self" && p.role !== "teishu");
 }
 const practiceOk = (f: { practice?: boolean | null }, s: Session) => f.practice == null || s.practice === f.practice;
 
@@ -35,7 +35,7 @@ const mockSync = { enabled: false, diary_id: null as string | null, diary_name: 
   last_sync: null as string | null, outbox: 0, conflicts: 0, pending: 0, folder: null as string | null, supported: true };
 
 function blank() {
-  return { id: null, time: null, temae_id: null, temae_alias_id: null, temae_free: null, host_id: null, host_free: null, teacher_id: null, my_role: null, my_role_note: null, my_seat: null, hearth: null, katte: null, room: null, tea: null, tana_id: null, tana_free: null, kinin: null, note: null, persons: [], tsukimono: [], tools: [] };
+  return { id: null, time: null, temae_id: null, temae_alias_id: null, temae_free: null, teacher_id: null, hearth: null, katte: null, room: null, tea: null, tana_id: null, tana_free: null, note: null, persons: [], tsukimono: [], parts: [], tools: [] };
 }
 
 function resolve(id: string) {
@@ -54,7 +54,7 @@ export async function invoke<T>(cmd: string, args: Record<string, unknown> = {})
   await new Promise((r) => setTimeout(r, 10));
   switch (cmd) {
     case "app_info":
-      return { version: "0.5.0-mock", db_path: "(in-memory mock)", schema_version: 4, self_person_id: "person.self", profile: profiles.current,
+      return { version: "0.9.0-mock", db_path: "(in-memory mock)", schema_version: 7, self_person_id: "person.self", profile: profiles.current,
                platform: new URLSearchParams(location.search).get("platform") ?? "macos", mobile: new URLSearchParams(location.search).has("mobile"), exports_dir: "" } as T;
     case "profile_list":
       return structuredClone(profiles) as T;
@@ -86,7 +86,7 @@ export async function invoke<T>(cmd: string, args: Record<string, unknown> = {})
       for (const s of sessions.values()) {
         if (args.kind === "place") bump(s.place_id, s.date);
         for (const t of s.temae) {
-          if (args.kind === "person") { bump(t.host_id, s.date); bump(t.teacher_id, s.date); for (const p of t.persons) bump(p.person_id, s.date); }
+          if (args.kind === "person") { bump(t.host_id ?? null, s.date); bump(t.teacher_id, s.date); for (const p of t.persons) bump(p.person_id, s.date); }
           if (args.kind === "temae") bump(t.temae_alias_id ?? t.temae_id, s.date);
           if (args.kind === "tana") bump(t.tana_id, s.date);
         }
@@ -109,7 +109,7 @@ export async function invoke<T>(cmd: string, args: Record<string, unknown> = {})
         switch (args.dimension) {
           case "teacher": add(t.teacher_id ?? s.persons.find((p) => p.role === "teacher")?.person_id ?? null, s.id!, s.date, host, oth); break;
           case "place": add(s.place_id, s.id!, s.date, host, oth); break;
-          case "host": if (t.my_role && t.my_role !== "teishu") add(t.host_id, s.id!, s.date, 0, oth); break;
+          case "host": if (t.my_role && t.my_role !== "teishu") add(t.host_id ?? null, s.id!, s.date, 0, oth); break;
           case "with": if (t.my_role === "teishu") for (const p of effPersons(s, t)) add(p.person_id ?? (p.name_free ? "free:" + p.name_free : null), s.id!, s.date, 1, 0); break;
         }
       }
@@ -183,6 +183,12 @@ export async function invoke<T>(cmd: string, args: Record<string, unknown> = {})
       const s = structuredClone(args.session as Session);
       const id = s.id ?? nextId++;
       s.id = id;
+      // like the backend: 内訳 names → main + alias, derived host / my role
+      for (const t of s.temae) for (const x of t.parts) {
+        const r = x.temae_id ? (() => { try { return resolve(x.temae_id!); } catch { return null; } })() : null;
+        if (r && r.temae_alias_id) { x.temae_id = r.temae_id as string; x.temae_alias_id = r.temae_alias_id; }
+      }
+      derive(s, "person.self");
       sessions.set(id, s);
       return id as T;
     }
@@ -202,6 +208,25 @@ export async function invoke<T>(cmd: string, args: Record<string, unknown> = {})
           if (Date.now() - Date.parse(s.date) < 365 * 86400e3) row.n_recent++;
         }
         cube.set(key, row);
+        for (const x of t.parts) {
+          if (!x.by_me || !x.temae_id) continue;
+          const k = [x.temae_id, x.temae_alias_id, t.hearth, "part"].join("|");
+          const r = cube.get(k) ?? { temae_id: x.temae_id, alias_id: x.temae_alias_id ?? null, hearth: t.hearth, role: "part", n: 0, n_recent: 0, first_date: null, last_date: null };
+          r.n += x.count;
+          if (s.date) { if (!r.first_date || s.date < r.first_date) r.first_date = s.date; if (!r.last_date || s.date > r.last_date) r.last_date = s.date; }
+          cube.set(k, r);
+        }
+      }
+      return [...cube.values()] as T;
+    }
+    case "stats_yaku": {
+      const cube = new Map<string, YakuRow>();
+      for (const s of sessions.values()) for (const t of s.temae) for (const y of t.my_yaku ?? []) {
+        const k = y + "|" + t.temae_id;
+        const r = cube.get(k) ?? { yaku: y, temae_id: t.temae_id, n: 0, first_date: null, last_date: null };
+        r.n++;
+        if (s.date) { if (!r.first_date || s.date < r.first_date) r.first_date = s.date; if (!r.last_date || s.date > r.last_date) r.last_date = s.date; }
+        cube.set(k, r);
       }
       return [...cube.values()] as T;
     }
@@ -223,6 +248,7 @@ export async function invoke<T>(cmd: string, args: Record<string, unknown> = {})
       const dates = all.map((s) => s.date).filter(Boolean) as string[];
       return { sessions: all.length, temae_as_host: t.filter((x) => x.my_role === "teishu").length,
         temae_as_other: t.filter((x) => x.my_role && x.my_role !== "teishu" && x.my_role !== "-").length,
+        parts_by_me: t.flatMap((x) => x.parts ?? []).filter((x) => x.by_me).reduce((a, x) => a + x.count, 0),
         first_date: dates.sort()[0] ?? null, last_date: dates.sort().at(-1) ?? null } as T;
     }
     case "export_write":
@@ -280,8 +306,8 @@ export async function invoke<T>(cmd: string, args: Record<string, unknown> = {})
         if (!s.date) continue;
         const seen = new Set<string>();
         for (const t of s.temae) {
-          const key = [s.date.slice(0, 7), hg(t.hearth), rg(t.my_role)].join("|");
-          const row = cube.get(key) ?? { month: s.date.slice(0, 7), hearth: hg(t.hearth), role: rg(t.my_role), n_temae: 0, n_sessions: 0 };
+          const key = [s.date.slice(0, 7), hg(t.hearth), rg(t.my_role ?? null)].join("|");
+          const row = cube.get(key) ?? { month: s.date.slice(0, 7), hearth: hg(t.hearth), role: rg(t.my_role ?? null), n_temae: 0, n_sessions: 0 };
           row.n_temae++;
           if (!seen.has(key)) { row.n_sessions++; seen.add(key); }
           cube.set(key, row);
@@ -294,9 +320,9 @@ export async function invoke<T>(cmd: string, args: Record<string, unknown> = {})
         switch (ax) {
           case "temae": return t.temae_id; case "alias": return t.temae_alias_id ?? t.temae_id;
           case "hearth": return t.hearth; case "hearth_group": return hg(t.hearth); case "tana": return t.tana_id;
-          case "tea": return t.tea; case "katte": return t.katte; case "room": return t.room; case "kinin": return t.kinin;
-          case "host": return t.host_id; case "teacher": return t.teacher_id ?? s.persons.find((p) => p.role === "teacher")?.person_id ?? null;
-          case "place": return s.place_id; case "my_role": return t.my_role; case "year": return s.date?.slice(0, 4) ?? null;
+          case "tea": return t.tea; case "katte": return t.katte; case "room": return t.room;
+          case "host": return t.host_id ?? null; case "teacher": return t.teacher_id ?? s.persons.find((p) => p.role === "teacher")?.person_id ?? null;
+          case "place": return s.place_id; case "my_role": return t.my_role ?? null; case "year": return s.date?.slice(0, 4) ?? null;
           case "form": return s.form; case "event_kind": return s.event_kind; case "practice": return s.practice ? "practice" : "real";
           case "session_my_role": return s.my_role; case "ro_kiri": return t.ro_kiri ?? null; default: return null;
         }

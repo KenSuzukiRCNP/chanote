@@ -22,6 +22,8 @@ export interface AxisValues {
   room?: string;
   tea?: string;
   tana?: string;
+  /** a procedure with a 貴人 seat (kinindate) or 貴人 and 清次 (kiyotsugu) — a hint for the
+   *  participants list since v0.9 (no longer an axis of the record) */
   kinin?: string;
   tsukimono?: string[];
 }
@@ -38,26 +40,53 @@ export type SessionForm = "temae" | "chaji" | "chakai" | "koshukai" | "?";
 export const SESSION_FORMS: SessionForm[] = ["temae", "chaji", "chakai", "koshukai", "?"];
 export type MyRole = "teishu" | "hanto" | "mizuya" | "shokyaku" | "kyaku" | "tsume" | "kengaku" | "-";
 export const MY_ROLES: MyRole[] = ["teishu", "shokyaku", "kyaku", "tsume", "hanto", "mizuya", "kengaku", "-"];
-export type SessionRole = "teacher" | "host" | "guest" | "hanto" | "mizuya" | "kengaku";
-/** Roster roles other than teacher (the ones temae rows inherit). */
+export type SessionRole = "teacher" | "host" | "guest" | "hanto" | "mizuya" | "kengaku" | "member";
+/** Roster roles at 茶事・茶会 (inherited by rows without participants of their own). */
 export const ROSTER_ROLES: SessionRole[] = ["guest", "host", "hanto", "mizuya", "kengaku"];
+/** Stance of a participant in a temae row (v0.9). */
+export type TemaeRole = "teishu" | "hanto" | "mizuya" | "kyaku" | "kengaku" | "?";
+export const TEMAE_ROLES: TemaeRole[] = ["teishu", "kyaku", "hanto", "mizuya", "kengaku", "?"];
+/** 役 with a fixed meaning; anything else is free text (月, 花, 東 …). */
+export const YAKU_FIXED = ["kinin", "kiyotsugu", "shokyaku", "tsume"] as const;
+/** Suggested free 役 (七事式 etc.). */
+export const YAKU_SUGGEST = ["月", "花", "香", "炭", "東", "札元"];
+/** Format of the people data (v0.9: everyone in persons). Sent with every save. */
+export const PEOPLE_FORMAT = 2;
 
 export interface SessionPerson {
   person_id: string | null;
   name_free: string | null;
   role: SessionRole;
   seat: number | null;
-  is_last: boolean;
+  /** 役 (tsume = お詰, shokyaku = 正客 …) */
+  yaku: string[];
   role_note: string | null;
 }
 
+/** A participant of a temae row; the user is the row whose person_id is the self person. */
 export interface TemaePerson {
   person_id: string | null;
   name_free: string | null;
-  role: "kyaku" | "hanto" | "mizuya" | "kengaku";
+  role: TemaeRole;
   seat: number | null;
-  is_last: boolean;
+  yaku: string[];
   role_note: string | null;
+}
+
+/** 内訳: a procedure done inside a row (七事式) and who did it. */
+export interface TemaePart {
+  /** procedure as chosen (main or alias); the backend splits it into main + alias */
+  temae_id: string | null;
+  temae_alias_id?: string | null;
+  temae_free?: string | null;
+  person_id: string | null;
+  name_free: string | null;
+  /** or only the role that did it (teishu …) */
+  by_role: string | null;
+  count: number;
+  note: string | null;
+  /** derived on save */
+  by_me?: boolean;
 }
 
 export interface TemaeTool {
@@ -72,24 +101,27 @@ export interface Temae {
   temae_id: string | null;
   temae_alias_id: string | null;
   temae_free: string | null;
-  host_id: string | null;
-  host_free: string | null;
+  /** derived from persons on save (read-only) */
+  host_id?: string | null;
+  host_free?: string | null;
   teacher_id: string | null;
-  my_role: MyRole | null;
-  my_role_note: string | null;
-  my_seat: number | null;
+  /** derived from the user's participant row on save (read-only) */
+  my_role?: MyRole | null;
+  my_role_note?: string | null;
+  my_seat?: number | null;
+  my_yaku?: string[];
   hearth: string | null;
   katte: string | null;
   room: string | null;
   tea: string | null;
   tana_id: string | null;
   tana_free: string | null;
-  kinin: string | null;
   /** 炉の切り方: yojohan | sumiro | mukogiri | daimegiri | "?" (炉 only) */
   ro_kiri?: string | null;
   note: string | null;
   persons: TemaePerson[];
   tsukimono: string[];
+  parts: TemaePart[];
   tools: TemaeTool[];
 }
 
@@ -111,6 +143,8 @@ export interface Session {
   note: string | null;
   persons: SessionPerson[];
   temae: Temae[];
+  /** people data format; PEOPLE_FORMAT for everything written by this version */
+  format?: number;
 }
 
 export interface SessionSummary {
@@ -160,12 +194,10 @@ export const NONE = "-";
 
 export function emptyTemae(): Temae {
   return {
-    time: null, temae_id: null, temae_alias_id: null, temae_free: null,
-    host_id: null, host_free: null, teacher_id: null,
-    my_role: null, my_role_note: null, my_seat: null,
+    time: null, temae_id: null, temae_alias_id: null, temae_free: null, teacher_id: null,
     hearth: null, katte: "jun", room: null, tea: null,
-    tana_id: null, tana_free: null, kinin: null, ro_kiri: null, note: null,
-    persons: [], tsukimono: [], tools: [],
+    tana_id: null, tana_free: null, ro_kiri: null, note: null,
+    persons: [], tsukimono: [], parts: [], tools: [],
   };
 }
 
@@ -174,7 +206,7 @@ export function emptySession(): Session {
     date: new Date().toISOString().slice(0, 10), date_prec: "day",
     place_id: null, place_note: null, form: "temae", event_kind: null, practice: true,
     my_role: null, my_seat: null, online: false, note: null,
-    persons: [], temae: [],
+    persons: [], temae: [], format: PEOPLE_FORMAT,
   };
 }
 
@@ -184,7 +216,8 @@ export interface CoverageRow {
   temae_id: string | null;
   alias_id: string | null;
   hearth: string | null;
-  role: "host" | "other" | "absent";
+  /** part = done by me inside another row (内訳 of a 七事式) */
+  role: "host" | "other" | "absent" | "part";
   n: number;
   n_recent: number;
   first_date: string | null;
@@ -215,7 +248,10 @@ export interface StatsTotals {
   temae_as_other: number;
   first_date: string | null;
   last_date: string | null;
+  parts_by_me: number;
 }
+
+export interface YakuRow { yaku: string; temae_id: string | null; n: number; first_date: string | null; last_date: string | null }
 
 export interface MonthlyRow {
   month: string;             // YYYY-MM

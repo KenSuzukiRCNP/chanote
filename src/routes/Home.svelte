@@ -76,7 +76,7 @@
   function rosterLine(s: Session): string {
     const parts = s.persons.filter((p) => p.role !== "teacher").map((p) => {
       const n = term(get(p.person_id)) || p.name_free || "—";
-      const r = p.role === "host" ? t("role.host") : p.role === "guest" ? (p.seat === 1 ? t("role.shokyaku") : p.is_last ? t("role.tsume") : "") : t("role." + p.role);
+      const r = p.role === "host" ? t("role.host") : p.role === "guest" ? (p.seat === 1 ? t("role.shokyaku") : p.yaku?.includes("tsume") ? t("role.tsume") : "") : p.role === "member" ? "" : t("role." + p.role);
       return r ? `${r} ${n}` : n;
     });
     if (s.my_role && s.my_role !== "-") parts.unshift(`${t("role." + s.my_role)} ${t("temae.myRole")}`);

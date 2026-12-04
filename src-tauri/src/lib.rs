@@ -8,7 +8,7 @@ use chanote_core::import::{ImportOptions, ImportPreview, ImportReport};
 use chanote_core::record::SessionFilter;
 use chanote_core::stats::{CoverageRow, CrossCell, MonthlyRow, StatsFilter, StatsTotals, CROSS_AXES};
 use chanote_core::ranking::RankRow;
-use chanote_core::stats::{ByRow, EventRow};
+use chanote_core::stats::{ByRow, EventRow, YakuRow};
 use chanote_core::Db;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -210,6 +210,11 @@ fn stats_by(state: State<AppState>, dimension: String, filter: StatsFilter) -> C
 #[tauri::command]
 fn stats_events(state: State<AppState>, filter: StatsFilter) -> CmdResult<Vec<EventRow>> {
     state.o().db.stats_events(&filter).map_err(e)
+}
+
+#[tauri::command]
+fn stats_yaku(state: State<AppState>, filter: StatsFilter) -> CmdResult<Vec<YakuRow>> {
+    state.o().db.stats_yaku(&filter).map_err(e)
 }
 
 #[tauri::command]
@@ -671,10 +676,14 @@ fn open_profile(root: &Path, profile: &str) -> Result<Open, Box<dyn std::error::
     };
     let data_dir = db_path.parent().map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
     std::fs::create_dir_all(&data_dir)?;
+    // a database about to be upgraded is copied first (e.g. chanote.before-schema-7.sqlite)
+    Db::copy_before_upgrade(&db_path)?;
     let db = Db::open(&db_path)?;
     let pack = Pack::from_yaml(URASENKE_YAML)?;
     db.pack_install(&pack)?;
     db.self_person_id()?;
+    // v0.9: host / my role → participants, 役, 内訳 (records written before; no-op afterwards)
+    db.upgrade_people_all()?;
     // v0.8: shelf procedures and 炉の切り方 for records written before (no-op afterwards)
     db.normalize_all()?;
     Ok(Open { profile: profile.to_string(), db, db_path, data_dir })
@@ -833,6 +842,7 @@ pub fn run() {
             stats_axes,
             stats_by,
             stats_events,
+            stats_yaku,
             vocab_ranking,
             profile_list,
             profile_create,

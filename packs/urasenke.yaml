@@ -31,8 +31,10 @@
 #   tea     koicha | usucha | tsuzuki | "-" | "?"
 #   tana    tana.<id> | "-" (運び) | "?"
 #   hearth  ro | furo | binkake | nakaoki | tsurigama | dairo | sukigi | other | "?"
-#   kinin   "-" | kinindate | kiyotsugu
+#   kinin   "-" | kinindate | kiyotsugu   — the procedure has a 貴人 seat (and a 清次). Since
+#           v0.9 not stored on the record: the editor offers participants with these 役.
 #   tsukimono  list of: koicha sumi kinin-kiyotsugu tsubokazari musubi-fukusa jikukazari kou nagekomi
+#           (濃茶付 and 炭付 also start a 内訳 line on the record: who made the 濃茶 / 炭)
 #
 # Ids are stable identifiers, never shown to users. Do not rename; archive instead.
 

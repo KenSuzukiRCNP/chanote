@@ -6,7 +6,7 @@ import type {
   AppInfo, Attachment, AxisValues, ByRow, CoverageRow, CrossCell, EventRow, ImportOptions, ImportPreview,
   ImportReport, ImportSource, MonthlyRow, Profile, ProfileInfo, RankRow, ResolvedTemae, Session,
   SessionFilter, SessionSummary, StatsFilter, StatsTotals, Vocab,
-  SyncInfo, SyncReport, DiaryInfo, SyncConflict,
+  SyncInfo, SyncReport, DiaryInfo, SyncConflict, YakuRow,
 } from "./types";
 import type { NoteFile } from "./notes/model";
 
@@ -54,6 +54,7 @@ export const api = {
   statsCoverage: (filter: StatsFilter = {}) => invoke<CoverageRow[]>("stats_coverage", { filter }),
   statsTotals: (filter: StatsFilter = {}) => invoke<StatsTotals>("stats_totals", { filter }),
   statsEvents: (filter: StatsFilter = {}) => invoke<EventRow[]>("stats_events", { filter }),
+  statsYaku: (filter: StatsFilter = {}) => invoke<YakuRow[]>("stats_yaku", { filter }),
 
   /** Write an export file; `path` comes from the native save dialog. */
   exportWrite: (path: string, format: "json" | "csv") =>

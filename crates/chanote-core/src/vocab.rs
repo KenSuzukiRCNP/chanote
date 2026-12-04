@@ -76,9 +76,10 @@ impl Db {
             "SELECT
                (SELECT COUNT(*) FROM session WHERE place_id = ?1 OR event_kind = ?1)
              + (SELECT COUNT(*) FROM session_person WHERE person_id = ?1)
-             + (SELECT COUNT(*) FROM temae WHERE temae_id = ?1 OR temae_alias_id = ?1 OR host_id = ?1
-                                            OR teacher_id = ?1 OR tana_id = ?1)
+             + (SELECT COUNT(*) FROM temae t WHERE temae_id = ?1 OR temae_alias_id = ?1 OR teacher_id = ?1 OR tana_id = ?1
+                                            OR (host_id = ?1 AND NOT EXISTS (SELECT 1 FROM temae_person x WHERE x.temae_id = t.id)))
              + (SELECT COUNT(*) FROM temae_person WHERE person_id = ?1)
+             + (SELECT COUNT(*) FROM temae_part WHERE part_temae_id = ?1 OR part_alias_id = ?1 OR person_id = ?1)
              + (SELECT COUNT(*) FROM temae_tool WHERE tool_id = ?1)
              + (SELECT COUNT(*) FROM vocab WHERE parent_id = ?1)
              + (SELECT COUNT(*) FROM vocab WHERE json_extract(meta, '$.alias_of') = ?1)",

@@ -297,7 +297,113 @@ sessions.push({
 });
 sessions.sort((a, b) => a.date.localeCompare(b.date));
 
-const doc = { app: "chanote", schema_version: 4, exported_at: "2026-10-11T00:00:00Z", vocab, sessions };
+// ---- a workshop with the same 七事式 twice (v0.9 example): 貴人 the first time, host the second
+sessions.push({
+  id: null, date: "2026-09-19", date_prec: "day", place_id: "place.kaikan", place_note: null,
+  form: "koshukai", event_kind: null, practice: true, my_role: null, my_seat: null, online: false,
+  note: "講習会。貴人清次濃茶付花月を二度。", persons: [sp("person.kimura", "teacher")],
+  temae: [
+    { ...temaeRow("kagetsu.kinin-kiyotsugu-koicha", "2026-09-19", "person.sato", false), my_role: "shokyaku", my_seat: 1, my_role_note: "貴人",
+      persons: [
+        { person_id: "person.tanaka", name_free: null, role: "kyaku", seat: 2, is_last: false, role_note: "清次" },
+        { person_id: "person.anna", name_free: null, role: "kyaku", seat: 3, is_last: false, role_note: null },
+        { person_id: "person.marco", name_free: null, role: "kyaku", seat: 4, is_last: true, role_note: null },
+      ] },
+    { ...temaeRow("kagetsu.kinin-kiyotsugu-koicha", "2026-09-19", "person.self", true), my_role_note: null,
+      persons: [
+        { person_id: "person.sato", name_free: null, role: "kyaku", seat: 1, is_last: false, role_note: "貴人" },
+        { person_id: "person.anna", name_free: null, role: "kyaku", seat: 2, is_last: false, role_note: "清次" },
+        { person_id: "person.marco", name_free: null, role: "kyaku", seat: 3, is_last: false, role_note: null },
+        { person_id: "person.tanaka", name_free: null, role: "kyaku", seat: 4, is_last: true, role_note: null },
+      ] },
+  ],
+});
+
+// ---- v0.9 people format (same conversion as crates/chanote-core/src/people.rs) ------
+// The generator writes rows the old way (host / my role as fields); turn them into
+// participants (me and the host included), 役 and 内訳, then derive the cached fields.
+const SELF = "person.self";
+const YAKU_JA = { 貴人: "kinin", 清次: "kiyotsugu", 正客: "shokyaku", 詰: "tsume", お詰: "tsume" };
+const NOTE_YAKU = ["月", "花", "香", "炭", "東", "札元"];
+const isEvent = (f) => f === "chaji" || f === "chakai";
+const stance = (r) => ({ teishu: ["teishu"], hanto: ["hanto"], mizuya: ["mizuya"], kengaku: ["kengaku"], kyaku: ["kyaku"], shokyaku: ["kyaku", "shokyaku"], tsume: ["kyaku", "tsume"] })[r] ?? null;
+function splitNote(note) {
+  const yaku = [], rest = [];
+  for (const w of (note ?? "").split(/[\s、,/／・]+/).filter(Boolean)) {
+    if (YAKU_JA[w]) yaku.push(YAKU_JA[w]); else if (NOTE_YAKU.includes(w)) yaku.push(w); else rest.push(w);
+  }
+  return { yaku, rest: rest.length ? (yaku.length ? rest.join("、") : note) : null };
+}
+const addY = (v, y) => { if (!v.includes(y)) v.push(y); };
+function inheritedOf(s) {
+  let out = s.persons.filter((p) => ["host", "guest", "hanto", "mizuya", "kengaku"].includes(p.role) && p.person_id !== SELF)
+    .map((p) => ({ person_id: p.person_id, name_free: p.name_free, role: p.role === "host" ? "teishu" : p.role === "guest" ? "kyaku" : p.role, seat: p.seat, yaku: [...p.yaku], role_note: p.role_note }));
+  const st = stance(s.my_role);
+  if (st) {
+    if (st[0] === "teishu") out = out.filter((p) => p.role !== "teishu");
+    out.unshift({ person_id: SELF, name_free: null, role: st[0], seat: st[0] === "kyaku" ? s.my_seat : null, yaku: st[1] ? [st[1]] : [], role_note: null });
+  }
+  return out;
+}
+function partsFor(t) {
+  const out = [], has = (k) => t.tsukimono.includes(k);
+  if (has("koicha")) out.push({ temae_id: tid(has("kinin-kiyotsugu") ? "kinin-kiyotsugu" : "hiradate"), temae_alias_id: tid(has("kinin-kiyotsugu") ? "kinin-kiyotsugu.koicha" : "hiradate.koicha"), temae_free: null, person_id: null, name_free: null, by_role: "teishu", count: 1, note: null, by_me: false });
+  if (has("sumi")) out.push({ temae_id: tid("shozumi"), temae_alias_id: null, temae_free: null, person_id: null, name_free: null, by_role: null, count: 1, note: null, by_me: false });
+  return out;
+}
+function upgrade(s) {
+  const ev = isEvent(s.form);
+  for (const p of s.persons) { p.yaku = p.is_last ? ["tsume"] : []; delete p.is_last; if (p.role === "guest" && p.seat === 1) addY(p.yaku, "shokyaku"); }
+  const legacy = s.persons.filter((p) => ["guest", "hanto", "mizuya", "kengaku"].includes(p.role))
+    .map((p) => ({ person_id: p.person_id, name_free: p.name_free, role: p.role === "guest" ? "kyaku" : p.role, seat: p.seat, yaku: [...p.yaku], role_note: p.role_note }));
+  const sHost = s.persons.find((p) => p.role === "host")?.person_id ?? null;
+  for (const t of s.temae) {
+    delete t.kinin;
+    t.parts = partsFor(t);
+    for (const p of t.persons) {
+      p.yaku = p.is_last ? ["tsume"] : []; delete p.is_last;
+      const n = splitNote(p.role_note);
+      if (n.yaku.length) { for (const y of n.yaku) addY(p.yaku, y); p.role_note = n.rest; }
+    }
+    if (!t.persons.length && ev) {
+      const hostSame = sHost ? t.host_id === sHost : (t.host_id == null || (t.host_id === SELF && s.my_role === "teishu"));
+      if (hostSame && t.my_role === s.my_role && !t.my_role_note) continue;
+      t.persons = legacy.map((p) => ({ ...p, yaku: [...p.yaku] }));
+    } else if (!t.persons.length && legacy.length) t.persons = legacy.map((p) => ({ ...p, yaku: [...p.yaku] }));
+    const hostMe = t.host_id === SELF;
+    if (t.host_id && !hostMe) {
+      const ex = t.persons.find((p) => p.person_id === t.host_id);
+      if (ex) { ex.role = "teishu"; ex.seat = null; } else t.persons.unshift({ person_id: t.host_id, name_free: null, role: "teishu", seat: null, yaku: [], role_note: null });
+    }
+    const st = hostMe ? ["teishu"] : stance(t.my_role);
+    if (st) {
+      const n = splitNote(t.my_role_note);
+      const yaku = [...n.yaku]; if (st[1]) addY(yaku, st[1]);
+      t.persons.unshift({ person_id: SELF, name_free: null, role: st[0], seat: st[0] === "kyaku" ? t.my_seat : null, yaku, role_note: n.rest });
+    }
+  }
+  if (!ev) {
+    for (const p of s.persons) if (p.role !== "teacher") { p.role = "member"; p.seat = null; p.yaku = []; }
+    s.my_role = null; s.my_seat = null;
+  }
+  s.format = 2;
+  // derived
+  for (const t of s.temae) {
+    for (const p of t.persons) {
+      if (p.role === "kyaku" && p.seat === 1) addY(p.yaku, "shokyaku");
+      if (p.role !== "kyaku") p.seat = null;
+    }
+    const eff = t.persons.length ? t.persons : ev ? inheritedOf(s) : [];
+    const h = eff.find((p) => p.role === "teishu"), me = eff.find((p) => p.person_id === SELF);
+    t.host_id = h?.person_id ?? null; t.host_free = h && !h.person_id ? h.name_free : null;
+    t.my_role = !me ? null : me.role === "kyaku" ? (me.yaku.includes("shokyaku") ? "shokyaku" : me.yaku.includes("tsume") ? "tsume" : "kyaku") : me.role;
+    t.my_seat = me?.seat ?? null; t.my_role_note = me?.role_note ?? null; t.my_yaku = me ? [...me.yaku] : [];
+    for (const x of t.parts) x.by_me = x.person_id ? x.person_id === SELF : !!x.by_role && x.by_role === me?.role;
+  }
+}
+sessions.forEach(upgrade);
+
+const doc = { app: "chanote", schema_version: 5, exported_at: "2026-10-11T00:00:00Z", vocab, sessions };
 fs.mkdirSync(path.join(root, "samples"), { recursive: true });
 fs.writeFileSync(path.join(root, "samples/sample-data.json"), JSON.stringify(doc, null, 1) + "\n");
 console.log(`sessions: ${sessions.length}, temae: ${sessions.reduce((a, s) => a + s.temae.length, 0)}, vocab: ${vocab.length}`);

@@ -38,9 +38,12 @@ function add(t: Tally, r: CoverageRow) {
 
 export interface TemaeStat {
   temae: Vocab;
+  /** done by me as the one making it: as host of the row — plus, when merged, inside other rows */
   host: Tally;
+  /** done by me inside another row (内訳 of a 七事式) */
+  part: Tally;
   other: Tally;
-  byHearth: Record<HearthGroup, { host: Tally; other: Tally }>;
+  byHearth: Record<HearthGroup, { host: Tally; part: Tally; other: Tally }>;
   /** alias id → count as host (for the small breakdown under the name) */
   aliases: Record<string, number>;
 }
@@ -60,6 +63,8 @@ export function buildCoverage(
   rows: CoverageRow[],
   temaeList: Vocab[],
   categories: Vocab[],
+  /** count procedures done inside a 七事式 (内訳) as done (host column) too */
+  mergeParts = false,
 ): CategoryBlock[] {
   const byId = new Map<string, TemaeStat>();
   const isAlias = (v: Vocab) => typeof (v.meta as { alias_of?: string } | null)?.alias_of === "string";
@@ -69,11 +74,12 @@ export function buildCoverage(
     byId.set(v.id, {
       temae: v,
       host: empty(),
+      part: empty(),
       other: empty(),
       byHearth: {
-        ro: { host: empty(), other: empty() },
-        furo: { host: empty(), other: empty() },
-        other: { host: empty(), other: empty() },
+        ro: { host: empty(), part: empty(), other: empty() },
+        furo: { host: empty(), part: empty(), other: empty() },
+        other: { host: empty(), part: empty(), other: empty() },
       },
       aliases: {},
     });
@@ -84,10 +90,16 @@ export function buildCoverage(
     const s = byId.get(r.temae_id);
     if (!s) continue; // archived or unknown id
     if (r.role === "absent") continue;
-    const tgt = r.role === "host" ? "host" : "other";
+    const hg = hearthGroup(r.hearth);
+    if (r.role === "part") {
+      add(s.part, r);
+      add(s.byHearth[hg].part, r);
+      if (!mergeParts) continue;
+    }
+    const tgt = r.role === "host" || r.role === "part" ? "host" : "other";
     add(s[tgt], r);
-    add(s.byHearth[hearthGroup(r.hearth)][tgt], r);
-    if (r.role === "host" && r.alias_id) s.aliases[r.alias_id] = (s.aliases[r.alias_id] ?? 0) + r.n;
+    add(s.byHearth[hg][tgt], r);
+    if (tgt === "host" && r.alias_id) s.aliases[r.alias_id] = (s.aliases[r.alias_id] ?? 0) + r.n;
   }
 
   // group by category, in pack order; nested categories get a breadcrumb path

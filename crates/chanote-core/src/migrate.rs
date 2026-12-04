@@ -145,8 +145,16 @@ mod tests {
                   VALUES (1, 0, 'temae.kagetsu', 'temae.kagetsu.koicha', 'tana.daisu.shin', 'person.self', 'teishu');
             "#).unwrap();
         }
+        let copy = crate::Db::copy_before_upgrade(&path).unwrap().expect("a copy before upgrading");
+        assert!(copy.exists());
         let db = crate::Db::open(&path).unwrap();
-        assert_eq!(db.schema_version().unwrap(), 6);
+        assert_eq!(db.schema_version().unwrap(), 7);
+        assert!(crate::Db::copy_before_upgrade(&path).unwrap().is_none(), "current: no copy");
+        // v0.9 conversion of the old rows
+        assert_eq!(db.upgrade_people_all().unwrap(), 2);
+        let s1 = db.session_get(1).unwrap().unwrap();
+        assert_eq!(s1.temae[0].my_role.as_deref(), Some("teishu"));
+        assert_eq!(s1.temae[0].persons.len(), 1);
         // 005: every record got a global id
         assert!(db.session_get(1).unwrap().unwrap().uid.is_some());
         // 004: kind → form / practice

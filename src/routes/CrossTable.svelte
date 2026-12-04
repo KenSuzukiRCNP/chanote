@@ -15,7 +15,7 @@
         return term(vocab.byId[v]) || v;
       case "hearth": return term(vocab.byId["hearth." + v]) || v;
       case "hearth_group": return t("stats.hearth." + v);
-      case "tea": case "katte": case "room": case "kinin": case "ro_kiri": return axisLabel(axis, v);
+      case "tea": case "katte": case "room": case "ro_kiri": return axisLabel(axis, v);
       case "my_role": case "session_my_role": return t("role." + v);
       case "form": return t("session.form." + v);
       case "practice": return axisLabel("practice", v);
@@ -31,7 +31,6 @@
     tea: ["koicha", "usucha", "tsuzuki", "-"],
     katte: ["jun", "gyaku"],
     room: ["koma", "yojohan", "hiroma"],
-    kinin: ["-", "kinindate", "kiyotsugu"],
     ro_kiri: ["yojohan", "sumiro", "mukogiri", "daimegiri"],
     my_role: ["teishu", "shokyaku", "kyaku", "tsume", "hanto", "mizuya", "kengaku", "-"],
     session_my_role: ["teishu", "shokyaku", "kyaku", "tsume", "hanto", "mizuya", "kengaku", "-"],

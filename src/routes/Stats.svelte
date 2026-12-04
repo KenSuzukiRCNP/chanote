@@ -4,7 +4,7 @@
   import { t, term } from "$lib/i18n.svelte";
   import { active, get, vocab } from "$lib/vocab.svelte";
   import { buildCoverage, buildStale, daysSince, seasonOf, type CategoryBlock, type HearthGroup } from "$lib/stats";
-  import { MY_ROLES, type ByRow, type CoverageRow, type CrossCell, type EventRow, type MonthlyRow, type StatsTotals } from "$lib/types";
+  import { MY_ROLES, YAKU_FIXED, type ByRow, type CoverageRow, type CrossCell, type EventRow, type MonthlyRow, type StatsTotals, type YakuRow } from "$lib/types";
   import Timeline from "./Timeline.svelte";
   import CrossTable from "./CrossTable.svelte";
 
@@ -19,6 +19,7 @@
   let split = $state(false);          // split by ro / furo
   let seasonOnly = $state(true);      // interval tab
   let showUnseen = $state(true);      // coverage tab
+  let mergeParts = $state(false);     // coverage: count procedures done inside a 七事式 as done
 
   let rows = $state<CoverageRow[]>([]);
   let totals = $state<StatsTotals | null>(null);
@@ -70,7 +71,7 @@
     return term(get(k)) || k;
   }
 
-  const axes = ["temae", "alias", "hearth_group", "hearth", "tana", "tea", "katte", "ro_kiri", "room", "kinin", "host", "teacher", "place", "my_role", "year", "form", "event_kind", "practice", "session_my_role"];
+  const axes = ["temae", "alias", "hearth_group", "hearth", "tana", "tea", "katte", "ro_kiri", "room", "host", "teacher", "place", "my_role", "year", "form", "event_kind", "practice", "session_my_role"];
 
   const since = $derived.by(() => {
     if (period === "all") return null;
@@ -82,8 +83,8 @@
   async function load() {
     loading = true;
     const filter = { since, place_id: placeId, practice };
-    const [r, tt, m, list] = await Promise.all([api.statsCoverage(filter), api.statsTotals(filter), api.statsMonthly(filter), api.sessionList(100000, 0)]);
-    rows = r; totals = tt; monthly = m;
+    const [r, tt, m, list, y] = await Promise.all([api.statsCoverage(filter), api.statsTotals(filter), api.statsMonthly(filter), api.sessionList(100000, 0), api.statsYaku(filter)]);
+    rows = r; totals = tt; monthly = m; yaku = y;
     sessionDates = list
       .filter((x) => x.date && (!since || x.date >= since) && (!placeId || x.place_id === placeId) && (practice == null || x.practice === practice))
       .map((x) => x.date as string);
@@ -96,7 +97,23 @@
   $effect(() => { void since; void placeId; void practice; void load(); });
   $effect(() => { void since; void placeId; void practice; void rowAxis; void colAxis; void crossHostOnly; void loadCross(); });
 
-  const blocks: CategoryBlock[] = $derived(buildCoverage(rows, active("temae"), active("temae-cat")));
+  const blocks: CategoryBlock[] = $derived(buildCoverage(rows, active("temae"), active("temae-cat"), mergeParts));
+  const anyParts = $derived(rows.some((r) => r.role === "part"));
+  // 役: 貴人・清次・正客・詰 first, then free ones by count
+  let yaku = $state<YakuRow[]>([]);
+  const yakuTable = $derived.by(() => {
+    const m = new Map<string, { yaku: string; n: number; last: string | null; by: { id: string | null; n: number }[] }>();
+    for (const r of yaku) {
+      const e = m.get(r.yaku) ?? { yaku: r.yaku, n: 0, last: null, by: [] };
+      e.n += r.n;
+      if (r.last_date && (!e.last || r.last_date > e.last)) e.last = r.last_date;
+      e.by.push({ id: r.temae_id, n: r.n });
+      m.set(r.yaku, e);
+    }
+    const fixed = YAKU_FIXED as readonly string[];
+    return [...m.values()].sort((a, b) => (fixed.includes(a.yaku) ? fixed.indexOf(a.yaku) : 99) - (fixed.includes(b.yaku) ? fixed.indexOf(b.yaku) : 99) || b.n - a.n);
+  });
+  const yakuLabel = (y: string) => ((YAKU_FIXED as readonly string[]).includes(y) ? t("yaku." + y) : y);
   const stale = $derived(buildStale(blocks, seasonOnly));
   // category summary: per category, how many of its temae I have done as host, total counts, last
   const categorySummary = $derived(blocks.map((b) => {
@@ -129,6 +146,7 @@
   <div class="flex gap-x-6 gap-y-1 text-sm mb-4 text-stone-600 flex-wrap">
     <span><b class="text-ink text-lg">{totals.sessions}</b> {t("stats.sessions")}</span>
     <span><b class="text-ink text-lg">{totals.temae_as_host}</b> {t("stats.asHost")}</span>
+    {#if totals.parts_by_me}<span><b class="text-ink text-lg">{totals.parts_by_me}</b> {t("stats.asPart")}</span>{/if}
     <span><b class="text-ink text-lg">{totals.temae_as_other}</b> {t("stats.asOther")}</span>
     {#if totals.first_date}<span class="text-stone-400">{totals.first_date} – {totals.last_date}</span>{/if}
   </div>
@@ -161,7 +179,28 @@
     <label class="flex items-center gap-1"><input type="checkbox" bind:checked={showCategories} />{t("stats.byCategory")}</label>
     <label class="flex items-center gap-1"><input type="checkbox" bind:checked={split} />{t("stats.splitHearth")}</label>
     <label class="flex items-center gap-1"><input type="checkbox" bind:checked={showUnseen} />{t("stats.showUnseen")}</label>
+    {#if anyParts}<label class="flex items-center gap-1" title={t("stats.mergePartsHelp")}><input type="checkbox" bind:checked={mergeParts} />{t("stats.mergeParts")}</label>{/if}
   </div>
+  {#if yakuTable.length}
+    <table class="text-sm max-w-3xl w-full mb-6">
+      <thead class="text-xs text-stone-500"><tr class="border-b border-line">
+        <th class="text-left py-1 font-normal">{t("stats.yaku")}</th>
+        <th class="text-right py-1 px-2 font-normal">{t("stats.times")}</th>
+        <th class="text-left py-1 px-2 font-normal">{t("stats.yakuIn")}</th>
+        <th class="text-right py-1 px-2 font-normal">{t("stats.last")}</th>
+      </tr></thead>
+      <tbody>
+        {#each yakuTable as y (y.yaku)}
+          <tr class="border-b border-line/60">
+            <td class="py-1">{yakuLabel(y.yaku)}</td>
+            <td class="text-right px-2 tabular-nums font-medium">{y.n}</td>
+            <td class="px-2 text-xs text-stone-500">{y.by.slice(0, 4).map((b) => `${term(get(b.id)) || "—"} ×${b.n}`).join("、")}{y.by.length > 4 ? " …" : ""}</td>
+            <td class="text-right px-2 tabular-nums text-stone-500">{y.last ?? ""}</td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  {/if}
   {#if showCategories}
     <table class="text-sm max-w-3xl w-full mb-6">
       <thead class="text-xs text-stone-500"><tr class="border-b border-line">
@@ -205,20 +244,21 @@
           <th class="text-right py-1 font-normal px-2 whitespace-nowrap">{t("stats.last")}</th>
           <th class="text-right py-1 font-normal px-2 whitespace-nowrap">{t("stats.ago")}</th>
         {/if}
+        {#if anyParts && !mergeParts}<th class="text-right py-1 font-normal px-2 whitespace-nowrap" title={t("stats.asPartHelp")}>{t("stats.asPart")}</th>{/if}
         <th class="text-right py-1 font-normal px-2 whitespace-nowrap">{t("stats.asOther")}</th>
       </tr>
     </thead>
     <tbody>
       {#each blocks as b}
-        {@const visible = b.rows.filter((r) => showUnseen || r.host.n > 0 || r.other.n > 0)}
+        {@const visible = b.rows.filter((r) => showUnseen || r.host.n > 0 || r.other.n > 0 || r.part.n > 0)}
         {#if visible.length}
           <tr class="bg-stone-100/70">
-            <td colspan={split ? 8 : 6} class="py-1 px-1 text-xs font-medium text-stone-600">
+            <td colspan={(split ? 8 : 6) + (anyParts && !mergeParts ? 1 : 0)} class="py-1 px-1 text-xs font-medium text-stone-600">
               {b.path.map((c) => term(c)).join(" › ") || t("stats.uncategorized")}
             </td>
           </tr>
           {#each visible as r (r.temae.id)}
-            {@const seen = r.host.n > 0 || r.other.n > 0}
+            {@const seen = r.host.n > 0 || r.other.n > 0 || r.part.n > 0}
             <tr class="border-b border-line/60" class:text-stone-400={!seen}>
               <td class="py-1 px-1">
                 <span title={r.temae.en ?? undefined}>{term(r.temae)}</span>
@@ -238,6 +278,7 @@
                 <td class="text-right px-2 tabular-nums whitespace-nowrap text-stone-500">{r.host.last ?? ""}</td>
                 <td class="text-right px-2 tabular-nums whitespace-nowrap text-stone-500">{fmtDays(daysSince(r.host.last))}</td>
               {/if}
+              {#if anyParts && !mergeParts}<td class="text-right px-2 tabular-nums whitespace-nowrap text-matcha-deep">{r.part.n || ""}</td>{/if}
               <td class="text-right px-2 tabular-nums whitespace-nowrap text-stone-400">{r.other.n || ""}</td>
             </tr>
           {/each}

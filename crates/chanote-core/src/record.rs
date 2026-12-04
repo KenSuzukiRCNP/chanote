@@ -1,4 +1,4 @@
-use crate::model::{Session, SessionPerson, SessionSummary, Temae, TemaePerson, TemaeTool};
+use crate::model::{Session, SessionPerson, SessionSummary, Temae, TemaePart, TemaePerson, TemaeTool};
 use crate::{Db, Error, Result};
 use rusqlite::{params, OptionalExtension, Transaction};
 use serde::{Deserialize, Serialize};
@@ -154,7 +154,7 @@ impl Db {
         let conn = self.conn();
         let head = conn
             .query_row(
-                "SELECT id, date, date_prec, place_id, place_note, form, event_kind, practice, my_role, my_seat, online, note, uid
+                "SELECT id, date, date_prec, place_id, place_note, form, event_kind, practice, my_role, my_seat, online, note, uid, format
                  FROM session WHERE id = ?1",
                 [id],
                 |r| {
@@ -173,6 +173,7 @@ impl Db {
                         note: r.get(11)?,
                         persons: vec![],
                         temae: vec![],
+                        format: r.get(13)?,
                         kind: None,
                         uid: r.get(12)?,
                     })
@@ -182,16 +183,19 @@ impl Db {
         let Some(mut s) = head else { return Ok(None) };
 
         let mut st = conn.prepare(
-            "SELECT person_id, name_free, role, seat, is_last, role_note FROM session_person WHERE session_id = ?1 ORDER BY ord, id",
+            "SELECT person_id, name_free, role, seat, is_last, role_note, yaku FROM session_person WHERE session_id = ?1 ORDER BY ord, id",
         )?;
         s.persons = st
             .query_map([id], |r| {
+                let yaku = yaku_from(r.get(6)?);
                 Ok(SessionPerson {
                     person_id: r.get(0)?,
                     name_free: r.get(1)?,
                     role: r.get(2)?,
                     seat: r.get(3)?,
-                    is_last: r.get::<_, i64>(4)? != 0,
+                    // before v0.9 (not yet converted): お詰 was this flag
+                    is_last: r.get::<_, i64>(4)? != 0 && !yaku.iter().any(|y| y == "tsume"),
+                    yaku,
                     role_note: r.get(5)?,
                 })
             })?
@@ -199,7 +203,7 @@ impl Db {
 
         let mut st = conn.prepare(
             "SELECT id, time, temae_id, temae_alias_id, temae_free, host_id, host_free, teacher_id,
-                    my_role, my_role_note, my_seat, hearth, katte, room, tea, tana_id, tana_free, kinin, note, ro_kiri
+                    my_role, my_role_note, my_seat, hearth, katte, room, tea, tana_id, tana_free, my_yaku, note, ro_kiri
              FROM temae WHERE session_id = ?1 ORDER BY ord, id",
         )?;
         let mut temae: Vec<Temae> = st
@@ -216,17 +220,19 @@ impl Db {
                     my_role: r.get(8)?,
                     my_role_note: r.get(9)?,
                     my_seat: r.get(10)?,
+                    my_yaku: yaku_from(r.get(17)?),
                     hearth: r.get(11)?,
                     katte: r.get(12)?,
                     room: r.get(13)?,
                     tea: r.get(14)?,
                     tana_id: r.get(15)?,
                     tana_free: r.get(16)?,
-                    kinin: r.get(17)?,
+                    kinin: None,
                     note: r.get(18)?,
                     ro_kiri: r.get(19)?,
                     persons: vec![],
                     tsukimono: vec![],
+                    parts: vec![],
                     tools: vec![],
                 })
             })?
@@ -235,18 +241,39 @@ impl Db {
         for t in temae.iter_mut() {
             let tid = t.id.unwrap();
             let mut st = conn.prepare(
-                "SELECT person_id, name_free, role, seat, is_last, role_note
-                 FROM temae_person WHERE temae_id = ?1 ORDER BY seat NULLS LAST, id",
+                "SELECT person_id, name_free, role, seat, is_last, role_note, yaku
+                 FROM temae_person WHERE temae_id = ?1 ORDER BY id",
             )?;
             t.persons = st
                 .query_map([tid], |r| {
+                    let yaku = yaku_from(r.get(6)?);
                     Ok(TemaePerson {
                         person_id: r.get(0)?,
                         name_free: r.get(1)?,
                         role: r.get(2)?,
                         seat: r.get(3)?,
-                        is_last: r.get::<_, i64>(4)? != 0,
+                        is_last: r.get::<_, i64>(4)? != 0 && !yaku.iter().any(|y| y == "tsume"),
+                        yaku,
                         role_note: r.get(5)?,
+                    })
+                })?
+                .collect::<rusqlite::Result<_>>()?;
+            let mut st = conn.prepare(
+                "SELECT part_temae_id, part_alias_id, part_free, person_id, name_free, by_role, count, note, by_me
+                 FROM temae_part WHERE temae_id = ?1 ORDER BY ord, id",
+            )?;
+            t.parts = st
+                .query_map([tid], |r| {
+                    Ok(TemaePart {
+                        temae_id: r.get(0)?,
+                        temae_alias_id: r.get(1)?,
+                        temae_free: r.get(2)?,
+                        person_id: r.get(3)?,
+                        name_free: r.get(4)?,
+                        by_role: r.get(5)?,
+                        count: r.get(6)?,
+                        note: r.get(7)?,
+                        by_me: r.get::<_, i64>(8)? != 0,
                     })
                 })?
                 .collect::<rusqlite::Result<_>>()?;
@@ -270,30 +297,32 @@ impl Db {
     /// Returns the session id.
     pub fn session_save(&self, s: &Session) -> Result<i64> {
         validate(s)?;
-        // shelf procedures, 炉の切り方 default (rules.rs) — applies to edits, imports and sync
+        // conversion of older records, shelf procedures, 炉の切り方, derived people fields
+        // (rules.rs, people.rs) — applies to edits, imports and sync
         let mut normalized = s.clone();
         self.normalize_session(&mut normalized)?;
         let s = &normalized;
+        validate_people(s)?;
         let mut conn = self.conn();
         let tx = conn.transaction()?;
         let id = match s.id {
             None => {
                 tx.execute(
-                    "INSERT INTO session (date, date_prec, place_id, place_note, form, event_kind, practice, my_role, my_seat, online, note, uid)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, COALESCE(?12, lower(hex(randomblob(16)))))",
+                    "INSERT INTO session (date, date_prec, place_id, place_note, form, event_kind, practice, my_role, my_seat, online, note, uid, format)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, COALESCE(?12, lower(hex(randomblob(16)))), ?13)",
                     params![s.date, s.date_prec, s.place_id, s.place_note, s.form, s.event_kind, s.practice as i64,
-                            s.my_role, s.my_seat, s.online as i64, s.note, s.uid],
+                            s.my_role, s.my_seat, s.online as i64, s.note, s.uid, s.format],
                 )?;
                 tx.last_insert_rowid()
             }
             Some(id) => {
                 let n = tx.execute(
                     "UPDATE session SET date=?2, date_prec=?3, place_id=?4, place_note=?5, form=?6, event_kind=?7, practice=?8,
-                            my_role=?9, my_seat=?10, online=?11, note=?12,
+                            my_role=?9, my_seat=?10, online=?11, note=?12, format=?13,
                             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
                      WHERE id = ?1",
                     params![id, s.date, s.date_prec, s.place_id, s.place_note, s.form, s.event_kind, s.practice as i64,
-                            s.my_role, s.my_seat, s.online as i64, s.note],
+                            s.my_role, s.my_seat, s.online as i64, s.note, s.format],
                 )?;
                 if n == 0 {
                     return Err(Error::Other(format!("session {id} not found")));
@@ -306,9 +335,10 @@ impl Db {
         };
         for (i, p) in s.persons.iter().enumerate() {
             tx.execute(
-                "INSERT INTO session_person (session_id, person_id, name_free, role, ord, seat, is_last, role_note)
-                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
-                params![id, p.person_id, p.name_free, p.role, i as i64, p.seat, p.is_last as i64, p.role_note],
+                "INSERT INTO session_person (session_id, person_id, name_free, role, ord, seat, is_last, role_note, yaku)
+                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+                params![id, p.person_id, p.name_free, p.role, i as i64, p.seat, p.yaku.iter().any(|y| y == "tsume") as i64,
+                        p.role_note, yaku_to(&p.yaku)],
             )?;
         }
         for (i, t) in s.temae.iter().enumerate() {
@@ -356,37 +386,59 @@ fn validate(s: &Session) -> Result<()> {
             return Err(Error::Other(format!("bad session person role {}", p.role)));
         }
     }
-    for t in &s.temae {
-        if let Some(r) = t.my_role.as_deref() {
-            if !crate::model::MY_ROLES.contains(&r) {
-                return Err(Error::Other(format!("bad temae my_role {r}")));
-            }
-        }
-    }
     if s.date_prec != "unknown" && s.date.is_none() {
         return Err(Error::Other("date required unless date_prec = unknown".into()));
     }
     Ok(())
 }
 
+/// Checked after normalization (older records are converted first).
+fn validate_people(s: &Session) -> Result<()> {
+    for t in &s.temae {
+        for p in &t.persons {
+            if !crate::model::TEMAE_ROLES.contains(&p.role.as_str()) {
+                return Err(Error::Other(format!("bad participant role {}", p.role)));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn yaku_from(v: Option<String>) -> Vec<String> {
+    v.and_then(|x| serde_json::from_str(&x).ok()).unwrap_or_default()
+}
+
+fn yaku_to(v: &[String]) -> Option<String> {
+    if v.is_empty() { None } else { serde_json::to_string(v).ok() }
+}
+
 fn insert_temae(tx: &Transaction, session_id: i64, ord: i64, t: &Temae) -> Result<()> {
     tx.execute(
         "INSERT INTO temae (session_id, ord, time, temae_id, temae_alias_id, temae_free, host_id, host_free,
                             teacher_id, my_role, my_role_note, my_seat, hearth, katte, room, tea,
-                            tana_id, tana_free, kinin, note, ro_kiri)
+                            tana_id, tana_free, my_yaku, note, ro_kiri)
          VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21)",
         params![
             session_id, ord, t.time, t.temae_id, t.temae_alias_id, t.temae_free, t.host_id, t.host_free,
             t.teacher_id, t.my_role, t.my_role_note, t.my_seat, t.hearth, t.katte, t.room, t.tea,
-            t.tana_id, t.tana_free, t.kinin, t.note, t.ro_kiri
+            t.tana_id, t.tana_free, yaku_to(&t.my_yaku), t.note, t.ro_kiri
         ],
     )?;
     let tid = tx.last_insert_rowid();
     for p in &t.persons {
         tx.execute(
-            "INSERT INTO temae_person (temae_id, person_id, name_free, role, seat, is_last, role_note)
-             VALUES (?1,?2,?3,?4,?5,?6,?7)",
-            params![tid, p.person_id, p.name_free, p.role, p.seat, p.is_last as i64, p.role_note],
+            "INSERT INTO temae_person (temae_id, person_id, name_free, role, seat, is_last, role_note, yaku)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
+            params![tid, p.person_id, p.name_free, p.role, p.seat, p.yaku.iter().any(|y| y == "tsume") as i64,
+                    p.role_note, yaku_to(&p.yaku)],
+        )?;
+    }
+    for (i, part) in t.parts.iter().enumerate() {
+        tx.execute(
+            "INSERT INTO temae_part (temae_id, ord, part_temae_id, part_alias_id, part_free, person_id, name_free, by_role, count, note, by_me)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
+            params![tid, i as i64, part.temae_id, part.temae_alias_id, part.temae_free, part.person_id, part.name_free,
+                    part.by_role, part.count, part.note, part.by_me as i64],
         )?;
     }
     for k in &t.tsukimono {
@@ -479,6 +531,7 @@ mod tests {
                         role: "kyaku".into(),
                         seat: Some(1),
                         is_last: false,
+                        yaku: vec![],
                         role_note: None,
                     }],
                     ..Default::default()
@@ -493,7 +546,9 @@ mod tests {
         assert!(back.online);
         assert_eq!(back.temae.len(), 2);
         assert_eq!(back.temae[0].my_role.as_deref(), Some("kyaku"));
-        assert_eq!(back.temae[1].persons[0].seat, Some(1));
+        // v0.9: the host and I are participants too
+        let sato = back.temae[1].persons.iter().find(|p| p.person_id.as_deref() == Some("person.sato")).unwrap();
+        assert_eq!(sato.seat, Some(1));
 
         // update: drop second temae
         let mut edited = back.clone();
@@ -576,7 +631,7 @@ mod tests {
         assert_eq!(db.session_search(&f, 100, 0).unwrap().len(), 2);
         let back = db.session_get(db.session_search(&SessionFilter { form: Some("chaji".into()), ..Default::default() }, 1, 0).unwrap()[0].id).unwrap().unwrap();
         assert_eq!(back.persons[1].seat, Some(2));
-        assert!(back.persons[1].is_last);
+        assert_eq!(back.persons[1].yaku, vec!["tsume".to_string()]);
         assert_eq!(back.my_seat, Some(1));
         // bad values are rejected
         assert!(db.session_save(&Session { date: Some("2026-01-01".into()), form: "picnic".into(), ..Default::default() }).is_err());

@@ -16,6 +16,49 @@ one-paragraph English summary; the details are in Japanese.
 - 統計の期間の任意指定、CSV の列選択
 - 流派パック(裏千家以外)の追加 ── [docs/school-packs.md](docs/school-packs.md) 参照
 
+## [0.9.0] - 2026-12-04
+
+**Summary.** Who did what is recorded per row. Everyone in a row — you and the host
+included — is a participant with a stance (亭主・客・半東・水屋・見学) and any number of
+役: 貴人, 清次, 正客, 詰, or free text such as 月・花・東. The same 七事式 done twice with
+different roles is two rows (a "duplicate row" button helps). A 七事式 row has a 内訳: the
+procedures done inside it and who did them (the 濃茶 of 濃茶付花月, the 炭 of 炭付花月,
+later the 花's 薄茶); 濃茶付 / 炭付 start a line by themselves. Statistics count procedures
+you did inside a 七事式 in their own column ("式の中", or merged on request) and how
+often you had each 役. At lessons and workshops the event-wide roster with roles is
+replaced by a list of who was there; 茶事・茶会 keep it. The row's 貴人 axis is gone.
+Existing records are converted on first start; the database is copied before the upgrade.
+
+### 追加
+- **行ごとの参加者に自分と亭主も**: 参加者の表に自分・亭主も入ります。立場(亭主・客・半東・水屋・見学・?)、席(客のみ、1=正客)、
+  **役**(貴人・清次・正客・詰 と 月・花・香・炭・東 などの自由入力。複数可)、メモ。カード上段の「亭主」「自分」は、この表を書き換える近道です。
+  自分が2回・亭主が2人・同じ人が2回 のときは注意を表示します。
+- 貴人点・貴人清次・貴人清次花月 など **貴人の席がある点前** では、参加者の欄に「＋ 貴人」「＋ 清次」のボタン。
+- **内訳**: 七事式などの行に「この中で行った点前とした人(役割でも可)、回数、メモ」。濃茶付 → 濃茶(亭主)、
+  貴人清次＋濃茶付 → 貴人清次の濃茶(亭主)、炭付 → 初炭 を自動で追加。一覧には自分がした内訳を表示します。
+- **この行を複製**: 同じ点前(式)をもう一度。役を入れ替える講習会などに。
+- **稽古・講習会の「この会にいた人」**: 名前だけの一覧。行の参加者を選ぶときに「いた人から」で加えられます(引き継ぎはしません)。
+- **統計**: カバレッジに「式の中」(内訳で自分がした点前)の列と「式の中の点前も合算」の切り替え。
+  **役の回数**(貴人・清次・正客・詰・月・花 …、主な点前と最終日)の表。見出しに「式の中」の件数。
+- 更新前のデータベースを自動で複製(`chanote.before-schema-7.sqlite`、データフォルダ内)。
+
+### 変更
+- 会全体の参加者(役割付き)と「会での役」は **茶事・茶会のときだけ**。参加者を書かない行はこれを引き継ぎます。
+  稽古・講習会では役割のない「いた人」になり、引き継ぎもしません。
+- 行の **「貴人」軸を廃止**(貴人点・貴人清次は v0.8 から独立の点前、七事式では付物、誰が貴人だったかは役)。クロス表の軸からも外しました。
+  流派パックの `kinin` は「貴人の席がある」という目印として残します。
+- 客の席 1 は正客の役と同じ扱い(どちらかを入れればもう片方も)。
+- 「自分の役割メモ」欄は廃止し、参加者の表の自分の行のメモと役に。
+- データベースはマイグレーション 007(参加者の役・内訳・形式)。書き出しは `schema_version: 5`。CSV は `kinin` 列の代わりに `my_yaku` と `parts`、参加者は自分と亭主を含み役付き。
+
+### 既存の記録の変換(初回起動時に1回)
+- 亭主の欄 → 参加者の「亭主」。自分の役割 → 自分の参加者の行(正客 → 客・席1・役 正客、お詰 → 客・役 詰)。
+  役割メモの 貴人・清次・正客・詰・月・花・香・炭・東 は役に、それ以外はメモのまま。参加者のメモも同様。お詰の印 → 役 詰。
+- 稽古・講習会で会の参加者を引き継いでいた行は、その人たちを行の参加者として持つようになり、会の名簿は「いた人」に。
+- 茶事・茶会で引き継ぎどおりの行は引き継いだまま、違う行は自分の参加者を持つように。
+- 付物 濃茶付・炭付 から内訳を作成(濃茶はした人=亭主、炭は ?)。行の貴人の値は捨てます。
+- 古い版の端末から同期で届く記録や古い JSON の読み込みにも同じ変換をかけます。
+
 ## [0.8.1] - 2026-12-02
 
 **Summary.** The list of procedure notes follows the order of the textbooks (『点前教則』
@@ -342,7 +385,8 @@ release builds for macOS, Windows and Linux.
   ホバーで表示。名前は日本語かアルファベットのどちらか一方だけでも登録できます。
 - アプリアイコン、macOS(Apple Silicon / Intel)・Windows・Linux 向けの配布ビルド。
 
-[Unreleased]: https://github.com/KenSuzukiRCNP/chanote/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/KenSuzukiRCNP/chanote/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/KenSuzukiRCNP/chanote/releases/tag/v0.9.0
 [0.8.1]: https://github.com/KenSuzukiRCNP/chanote/releases/tag/v0.8.1
 [0.8.0]: https://github.com/KenSuzukiRCNP/chanote/releases/tag/v0.8.0
 [0.7.0]: https://github.com/KenSuzukiRCNP/chanote/releases/tag/v0.7.0

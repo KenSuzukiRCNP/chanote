@@ -69,6 +69,15 @@ impl Rules {
                 t.temae_id = Some(a);
             }
         }
+        // 内訳: a procedure chosen by an alias name → main + alias
+        for part in t.parts.iter_mut() {
+            if let Some(id) = part.temae_id.clone() {
+                if let Some((of, _, _)) = self.alias.get(&id) {
+                    part.temae_alias_id = Some(id);
+                    part.temae_id = Some(of.clone());
+                }
+            }
+        }
         // shelf procedures
         let switch = t.temae_id.as_ref().map(|x| self.switchers.contains(x)).unwrap_or(false);
         if switch {
@@ -132,13 +141,17 @@ impl Db {
         Ok(r)
     }
 
+    /// Everything applied to a record on save: conversion of records from before v0.9,
+    /// the rules above, and the derived people fields (people.rs).
     pub fn normalize_session(&self, s: &mut Session) -> Result<bool> {
+        let before = s.clone();
+        self.upgrade_people(s)?;
         let rules = self.rules()?;
-        let mut changed = false;
         for t in s.temae.iter_mut() {
-            changed |= rules.normalize(t);
+            rules.normalize(t);
         }
-        Ok(changed)
+        self.derive_people(s)?;
+        Ok(*s != before)
     }
 
     /// One pass over existing data after a pack update: the user's own aliases of a basic

@@ -21,12 +21,15 @@ impl Db {
     pub fn vocab_ranking(&self, kind: &str) -> Result<Vec<RankRow>> {
         // Every (id, date) usage, unioned over the columns that can hold this kind.
         let uses = match kind {
+            // (host_id is a cache of the teishu participant; only rows inheriting the roster lack the row)
             "person" => "SELECT t.host_id AS id, s.date FROM temae t JOIN session s ON s.id = t.session_id WHERE t.host_id IS NOT NULL
+                  AND NOT EXISTS (SELECT 1 FROM temae_person x WHERE x.temae_id = t.id)
                 UNION ALL SELECT t.teacher_id, s.date FROM temae t JOIN session s ON s.id = t.session_id WHERE t.teacher_id IS NOT NULL
                 UNION ALL SELECT sp.person_id, s.date FROM session_person sp JOIN session s ON s.id = sp.session_id WHERE sp.person_id IS NOT NULL
                 UNION ALL SELECT tp.person_id, s.date FROM temae_person tp JOIN temae t ON t.id = tp.temae_id JOIN session s ON s.id = t.session_id WHERE tp.person_id IS NOT NULL",
             "place" => "SELECT s.place_id AS id, s.date FROM session s WHERE s.place_id IS NOT NULL",
-            "temae" => "SELECT COALESCE(t.temae_alias_id, t.temae_id) AS id, s.date FROM temae t JOIN session s ON s.id = t.session_id WHERE t.temae_id IS NOT NULL",
+            "temae" => "SELECT COALESCE(t.temae_alias_id, t.temae_id) AS id, s.date FROM temae t JOIN session s ON s.id = t.session_id WHERE t.temae_id IS NOT NULL
+                UNION ALL SELECT COALESCE(p.part_alias_id, p.part_temae_id), s.date FROM temae_part p JOIN temae t ON t.id = p.temae_id JOIN session s ON s.id = t.session_id WHERE p.part_temae_id IS NOT NULL",
             "tana" => "SELECT t.tana_id AS id, s.date FROM temae t JOIN session s ON s.id = t.session_id WHERE t.tana_id IS NOT NULL AND t.tana_id NOT IN ('-','?')",
             "tool" => "SELECT tt.tool_id AS id, s.date FROM temae_tool tt JOIN temae t ON t.id = tt.temae_id JOIN session s ON s.id = t.session_id WHERE tt.tool_id IS NOT NULL",
             other => return Err(crate::Error::Other(format!("no ranking for kind {other}"))),

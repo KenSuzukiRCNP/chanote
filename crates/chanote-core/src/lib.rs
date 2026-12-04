@@ -6,6 +6,7 @@
 //! - `vocab`  : vocabulary queries
 //! - `record` : sessions and temae (CRUD)
 //! - `rules`  : normalization on save (shelf procedures, 炉の切り方)
+//! - `people` : participants, 役 and 内訳 of a temae row (v0.9), conversion of older records
 //! - `stats`  : aggregations for the statistics screens
 //! - `ranking`: recency-weighted usage scores for pick lists
 //! - `export` : JSON / CSV export
@@ -25,6 +26,7 @@ pub mod migrate;
 pub mod model;
 pub mod notes;
 pub mod pack;
+pub mod people;
 pub mod ranking;
 pub mod record;
 pub mod rules;

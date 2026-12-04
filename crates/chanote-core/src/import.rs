@@ -196,6 +196,20 @@ pub fn swap_self(doc: &mut ExportDoc, self_as: &str, my_self_id: &str, original_
         for p in s.persons.iter_mut() {
             p.person_id = map(&p.person_id);
         }
+        if s.format >= crate::model::PEOPLE_FORMAT {
+            // v0.9: everyone, the author included, is a participant row — just rename
+            for t in s.temae.iter_mut() {
+                t.host_id = map(&t.host_id);
+                t.teacher_id = map(&t.teacher_id);
+                for p in t.persons.iter_mut() {
+                    p.person_id = map(&p.person_id);
+                }
+                for part in t.parts.iter_mut() {
+                    part.person_id = map(&part.person_id);
+                }
+            }
+            continue;
+        }
         for t in s.temae.iter_mut() {
             let host_was_author = t.host_id.as_deref() == Some(file_self.as_str());
             let host_is_me = t.host_id.as_deref() == Some(self_as);
@@ -226,6 +240,7 @@ pub fn swap_self(doc: &mut ExportDoc, self_as: &str, my_self_id: &str, original_
                         role,
                         seat,
                         is_last: false,
+                        yaku: vec![],
                         role_note: author_note,
                     });
                 }
@@ -269,15 +284,12 @@ impl Db {
         Ok(doc)
     }
 
-    /// Apply this database's record rules (rules.rs) to the file's records before comparing
-    /// them with existing ones, so a file written before v0.8 is still recognised as a
-    /// duplicate of what it already imported.
+    /// Apply this database's record rules (rules.rs, people.rs) to the file's records before
+    /// comparing them with existing ones, so a file written by an older version is still
+    /// recognised as a duplicate of what it already imported.
     fn normalize_doc(&self, doc: &mut ExportDoc) -> Result<()> {
-        let rules = self.rules()?;
         for s in doc.sessions.iter_mut() {
-            for t in s.temae.iter_mut() {
-                rules.normalize(t);
-            }
+            self.normalize_session(s)?;
         }
         Ok(())
     }
@@ -305,10 +317,15 @@ impl Db {
         for s in &raw.sessions {
             for p in &s.persons { bump(&p.person_id); }
             for t in &s.temae {
-                bump(&t.host_id);
                 bump(&t.teacher_id);
                 for p in &t.persons { bump(&p.person_id); }
-                if t.my_role.as_deref().map(|r| r != "-").unwrap_or(false) { bump(&self_id); }
+                if s.format < crate::model::PEOPLE_FORMAT {
+                    // before v0.9 the host and I were fields of the row
+                    bump(&t.host_id);
+                    if t.my_role.as_deref().map(|r| r != "-").unwrap_or(false) { bump(&self_id); }
+                } else if t.persons.is_empty() && t.host_id.is_some() {
+                    bump(&t.host_id); // inherited at a 茶事・茶会
+                }
             }
         }
         for p in persons.iter_mut() { p.n = counts.get(&p.id).copied().unwrap_or(0); }
@@ -465,7 +482,7 @@ mod tests {
             date: Some("2026-05-01".into()),
             temae: vec![
                 Temae { temae_id: Some("temae.urasenke.karamono".into()), host_id: Some(author.clone()), my_role: Some("teishu".into()),
-                        persons: vec![crate::model::TemaePerson { person_id: Some("person.anna".into()), name_free: None, role: "kyaku".into(), seat: Some(1), is_last: false, role_note: None }],
+                        persons: vec![crate::model::TemaePerson { person_id: Some("person.anna".into()), name_free: None, role: "kyaku".into(), seat: Some(1), is_last: false, yaku: vec![], role_note: None }],
                         ..Default::default() },
                 Temae { temae_id: Some("temae.urasenke.hiradate".into()), host_id: Some("person.anna".into()), my_role: Some("kengaku".into()), ..Default::default() },
             ],
@@ -491,12 +508,12 @@ mod tests {
         assert_ne!(s.temae[0].host_id.as_deref(), Some(me.as_str()));
         assert_eq!(s.temae[0].my_role.as_deref(), Some("shokyaku"));
         assert_eq!(s.temae[0].my_seat, Some(1));
-        assert!(s.temae[0].persons.is_empty());
+        assert_eq!(s.temae[0].persons.len(), 2); // the author (teishu) and me
         // temae 2: I hosted, the author watched
         assert_eq!(s.temae[1].host_id.as_deref(), Some(me.as_str()));
         assert_eq!(s.temae[1].my_role.as_deref(), Some("teishu"));
-        assert_eq!(s.temae[1].persons.len(), 1);
-        assert_eq!(s.temae[1].persons[0].role, "kengaku");
+        assert_eq!(s.temae[1].persons.len(), 2);
+        assert!(s.temae[1].persons.iter().any(|p| p.role == "kengaku" && p.person_id.as_deref() != Some(me.as_str())));
         let author_person = dst.vocab_get(s.temae[0].host_id.as_ref().unwrap()).unwrap().unwrap();
         assert_eq!(author_person.ja, "佐藤さん");
         // no second "self"
@@ -577,5 +594,45 @@ mod tests {
         // importing again is a no-op
         let rep2 = db.import_json(SAMPLE).unwrap();
         assert_eq!(rep2.sessions_added, 0);
+    }
+
+    /// The bundled sample (scripts/gen-sample.mjs, v0.9 format) imports unchanged: the
+    /// generator's conversion matches people.rs.
+    #[test]
+    fn bundled_sample_matches_the_backend_rules() {
+        let json = include_str!("../../../samples/sample-data.json");
+        let file: ExportDoc = serde_json::from_str(json).unwrap();
+        let db = Db::open_in_memory().unwrap();
+        db.pack_install(&Pack::from_yaml(URASENKE_YAML).unwrap()).unwrap();
+        let rep = db.import_json(json).unwrap();
+        assert_eq!(rep.sessions_added, file.sessions.len());
+        let mut got = std::collections::HashMap::new();
+        for s in db.session_list(10000, 0).unwrap() {
+            let s = db.session_get(s.id).unwrap().unwrap();
+            got.insert(s.uid.clone().unwrap_or_default(), s);
+        }
+        let mut n = 0;
+        for f in &file.sessions {
+            let Some(g) = f.uid.as_ref().and_then(|u| got.get(u)) else { continue };
+            for (a, b) in f.temae.iter().zip(&g.temae) {
+                assert_eq!((&a.my_role, &a.host_id, &a.my_yaku), (&b.my_role, &b.host_id, &b.my_yaku), "{:?}", f.date);
+                assert_eq!(a.persons.len(), b.persons.len(), "{:?}", f.date);
+                assert_eq!(a.parts.iter().map(|x| x.by_me).collect::<Vec<_>>(), b.parts.iter().map(|x| x.by_me).collect::<Vec<_>>());
+                n += 1;
+            }
+        }
+        if n == 0 {
+            // sample without uids: compare in order
+            let mut all: Vec<_> = got.into_values().collect();
+            all.sort_by(|a, b| (a.date.clone(), a.id).cmp(&(b.date.clone(), b.id)));
+            let mut fs: Vec<_> = file.sessions.iter().collect();
+            fs.sort_by(|a, b| a.date.cmp(&b.date));
+            let mine = |v: &Vec<&Session>| v.iter().flat_map(|s| s.temae.iter()).filter(|t| t.my_role.as_deref() == Some("teishu")).count();
+            assert_eq!(mine(&fs), mine(&all.iter().collect()));
+            let yaku = |v: &Vec<&Session>| v.iter().flat_map(|s| s.temae.iter()).map(|t| t.my_yaku.len()).sum::<usize>();
+            assert_eq!(yaku(&fs), yaku(&all.iter().collect()));
+            let parts = |v: &Vec<&Session>| v.iter().flat_map(|s| s.temae.iter()).flat_map(|t| t.parts.iter()).filter(|x| x.by_me).count();
+            assert_eq!(parts(&fs), parts(&all.iter().collect()));
+        }
     }
 }

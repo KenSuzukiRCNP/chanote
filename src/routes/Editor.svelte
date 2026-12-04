@@ -1,14 +1,17 @@
 <script lang="ts">
-  // Record editor: the event (date, form, place, teacher, my role, roster) and one card
-  // per temae. "Details" toggles the modifier axes, participants, utensils and notes.
+  // Record editor: the event (date, form, place, teacher; at 茶事・茶会 my role and the
+  // roster, at lessons who was there) and one card per temae. The card's 亭主 / 自分 fields
+  // edit its participants (v0.9: everyone, me included, is a participant of the row);
+  // "Details" shows the axes, the participants with 役, the 内訳, utensils and notes.
   import { onMount } from "svelte";
   import { api } from "$lib/api";
   import { t, term, axisLabel } from "$lib/i18n.svelte";
   import { active, ranked, get, teachers, vocab, eventKinds, mainTemae, tanaChoices, switchForTana, isTanaSwitcher, procedureForTana } from "$lib/vocab.svelte";
   import { setDraft, takeDraft } from "$lib/draft.svelte";
   import { syncSoon } from "$lib/sync.svelte";
-  import { emptySession, emptyTemae, UNKNOWN, NONE, SESSION_FORMS, MY_ROLES, ROSTER_ROLES } from "$lib/types";
-  import type { Session, SessionPerson, Temae, MyRole, SessionRole, TemaePerson } from "$lib/types";
+  import { emptySession, emptyTemae, UNKNOWN, NONE, SESSION_FORMS, MY_ROLES, ROSTER_ROLES, PEOPLE_FORMAT } from "$lib/types";
+  import type { Session, SessionPerson, Temae, MyRole, SessionRole } from "$lib/types";
+  import { isEvent, inherited as inheritedOf, quickHost, quickMine, setHost as setHostOf, setMine, addPartsForTsukimono, selfRow, hostRow } from "$lib/people";
   import TemaeExtras from "./TemaeExtras.svelte";
   import TemaePicker from "./TemaePicker.svelte";
   import PhotoStrip from "./PhotoStrip.svelte";
@@ -40,6 +43,12 @@
     const cat = (get(tm.temae_id)?.meta as { category?: string } | null)?.category ?? "";
     return cat === "kagetsu" || cat.endsWith(".kagetsu");
   }
+  /** a 七事式 (or anything with 付物 / a 内訳): the card shows the 内訳 */
+  function isShiki(tm: Temae): boolean {
+    const cat = (get(tm.temae_id)?.meta as { category?: string } | null)?.category ?? "";
+    return ["shichijishiki", "kagetsu", "shaza"].includes(cat) || tm.tsukimono.length > 0 || tm.parts.length > 0;
+  }
+  const event = $derived(isEvent(s.form));
 
   // people and places: most-recently-used first (self always on top)
   const persons = $derived.by(() => {
@@ -56,15 +65,10 @@
   const teacherFromSession = $derived(s.persons.find((p) => p.role === "teacher")?.person_id ?? null);
   /** roster = session persons other than teachers */
   const roster = () => s.persons.filter((p) => p.role !== "teacher");
-  const sessionHost = $derived(s.persons.find((p) => p.role === "host")?.person_id ?? null);
-  /** what a temae without its own participants inherits (roster minus host) */
-  const inherited = $derived<TemaePerson[]>(
-    roster().filter((p) => p.role !== "host").map((p) => ({
-      person_id: p.person_id, name_free: p.name_free,
-      role: p.role === "guest" ? "kyaku" : (p.role as TemaePerson["role"]),
-      seat: p.seat, is_last: p.is_last, role_note: p.role_note,
-    })),
-  );
+  /** what a row without its own participants inherits (茶事・茶会 only) */
+  const inherited = $derived(event ? inheritedOf(s, vocab.selfId) : []);
+  /** who was there (lessons): candidates for the rows' participants */
+  const members = $derived(s.persons.filter((p) => p.role === "member"));
   const selfIsGuest = $derived(s.my_role === "kyaku" || s.my_role === "shokyaku" || s.my_role === "tsume");
 
   async function pickTemae(tm: Temae, chosen: string) {
@@ -87,9 +91,9 @@
     if (r.axes.hearth && !tm.hearth) tm.hearth = r.axes.hearth;
     if (r.axes.katte && !tm.katte) tm.katte = r.axes.katte;
     if (r.axes.room && !tm.room) tm.room = r.axes.room;
-    if (r.axes.kinin && !tm.kinin) tm.kinin = r.axes.kinin;
     if (!tm.katte) tm.katte = "jun";
     if (r.axes.tsukimono && tm.tsukimono.length === 0) tm.tsukimono = [...r.axes.tsukimono];
+    addPartsForTsukimono(tm, (id) => !!get(id));
     if (!tm.hearth) tm.hearth = seasonHearth(s.date);
     setHearth(tm, tm.hearth);
   }
@@ -121,18 +125,13 @@
     return m >= 5 && m <= 10 ? "furo" : "ro";
   }
 
+  /** 亭主 / 自分 quick fields: they edit the row's participants (people.ts). */
   function setHost(tm: Temae, hostId: string) {
-    tm.host_id = hostId || null;
-    if (hostId === vocab.selfId) setMyRole(tm, "teishu");
-    else if (tm.my_role === "teishu" || !tm.my_role) setMyRole(tm, s.my_role && s.my_role !== "teishu" ? s.my_role : "kengaku");
+    setHostOf(s, tm, hostId, vocab.selfId);
+    if (hostId && hostId !== vocab.selfId && !selfRow(tm, vocab.selfId) && s.my_role && s.my_role !== "teishu") setMine(s, tm, s.my_role, vocab.selfId);
   }
-
-  /** Seat defaults: main guest → 1, other guest → next free seat, host/observer → none. */
-  function setMyRole(tm: Temae, role: MyRole | null) {
-    tm.my_role = role;
-    if (role === "shokyaku") tm.my_seat = 1;
-    else if (role === "kyaku" || role === "tsume") { if (tm.my_seat == null) tm.my_seat = nextSeat(tm.persons.length ? tm.persons : inherited, tm.my_seat); }
-    else tm.my_seat = null;
+  function setMyRole(tm: Temae, role: MyRole | "") {
+    setMine(s, tm, role, vocab.selfId);
   }
   function nextSeat(list: { seat: number | null }[], mine: number | null): number {
     const used = new Set<number>(list.map((p) => p.seat).filter((x): x is number => x != null));
@@ -142,43 +141,44 @@
     return n;
   }
 
-  /** My role for the whole event; temae rows that follow the event get it too. */
+  /** My role for the whole event (茶事・茶会); rows without participants of their own follow it. */
   function setSessionMyRole(role: MyRole | null) {
-    const prev = s.my_role;
     s.my_role = role;
     if (role === "shokyaku") s.my_seat = 1;
-    else if (role === "kyaku" || role === "tsume") { if (s.my_seat == null) s.my_seat = nextSeat(roster(), s.my_seat); }
+    else if (role === "kyaku" || role === "tsume") { if (s.my_seat == null || s.my_seat === 1) s.my_seat = nextSeat(roster(), null); }
     else s.my_seat = null;
-    for (const tm of s.temae) {
-      if (tm.host_id === vocab.selfId) continue;
-      if (tm.my_role == null || tm.my_role === prev) { tm.my_role = role; tm.my_seat = s.my_seat; }
-    }
-    if (role === "teishu" && !s.persons.some((p) => p.role === "host")) {
-      for (const tm of s.temae) if (!tm.host_id) { tm.host_id = vocab.selfId; tm.my_role = "teishu"; tm.my_seat = null; }
-    }
   }
 
+  /** Switching between an event (roster with roles, inherited) and a lesson (who was there). */
   function setForm(form: Session["form"]) {
+    const wasEvent = isEvent(s.form);
+    if (wasEvent && !isEvent(form)) {
+      // rows keep what they inherited; the roster becomes a list of who was there
+      for (const tm of s.temae) if (!tm.persons.length) tm.persons = inheritedOf(s, vocab.selfId);
+      for (const p of s.persons) if (p.role !== "teacher") { p.role = "member"; p.seat = null; p.yaku = []; }
+      s.my_role = null; s.my_seat = null;
+    }
     s.form = form;
-    if (form !== "chaji" && form !== "chakai") s.event_kind = null;
+    if (!isEvent(form)) s.event_kind = null;
     else showRoster = true;
   }
 
   function setTeacher(personId: string) {
     s.persons = s.persons.filter((p) => p.role !== "teacher");
-    if (personId) s.persons.unshift({ person_id: personId, name_free: null, role: "teacher", seat: null, is_last: false, role_note: null });
+    if (personId) s.persons.unshift({ person_id: personId, name_free: null, role: "teacher", seat: null, yaku: [], role_note: null });
   }
 
   function addRosterPerson() {
+    if (!event) { s.persons.push({ person_id: null, name_free: null, role: "member", seat: null, yaku: [], role_note: null }); return; }
     const guests = roster().filter((p) => p.role === "guest");
-    s.persons.push({ person_id: null, name_free: null, role: "guest", seat: nextSeat(guests, selfIsGuest ? s.my_seat : null), is_last: false, role_note: null });
+    s.persons.push({ person_id: null, name_free: null, role: "guest", seat: nextSeat(guests, selfIsGuest ? s.my_seat : null), yaku: [], role_note: null });
   }
   function setRosterRole(p: SessionPerson, role: SessionRole) {
     p.role = role;
-    if (role !== "guest") { p.seat = null; p.is_last = false; }
-    if (role === "host") {
-      for (const tm of s.temae) if (!tm.host_id || tm.host_id === sessionHost) tm.host_id = p.person_id;
-    }
+    if (role !== "guest") { p.seat = null; p.yaku = p.yaku.filter((y) => y !== "tsume" && y !== "shokyaku"); }
+  }
+  function setRosterTsume(p: SessionPerson, on: boolean) {
+    p.yaku = on ? [...p.yaku.filter((y) => y !== "tsume"), "tsume"] : p.yaku.filter((y) => y !== "tsume");
   }
   function moveRoster(p: SessionPerson, d: number) {
     const i = s.persons.indexOf(p), j = i + d;
@@ -190,20 +190,28 @@
     const last = s.temae[s.temae.length - 1];
     const tm = emptyTemae();
     if (last) { tm.hearth = last.hearth; tm.teacher_id = last.teacher_id; }
-    // an event has one host and one role for me unless a temae says otherwise
-    if (s.my_role === "teishu") { tm.host_id = vocab.selfId; tm.my_role = "teishu"; }
-    else {
-      tm.host_id = sessionHost ?? last?.host_id ?? null;
-      if (tm.host_id !== vocab.selfId) { tm.my_role = s.my_role; tm.my_seat = s.my_seat; }
-      else tm.my_role = "teishu";
+    // at an event a new row follows the event (inherits); at a lesson it starts with the
+    // previous row's host and my stance (seat and 役 are per row)
+    if (!event && last) {
+      const h = hostRow(last), me = selfRow(last, vocab.selfId);
+      if (me) tm.persons.push({ ...me, seat: me.role === "kyaku" ? me.seat : null, yaku: me.yaku.filter((y) => y === "shokyaku" || y === "tsume"), role_note: null });
+      if (h && h !== me) tm.persons.push({ ...h, yaku: [], role_note: null });
     }
     s.temae.push(tm);
+  }
+
+  /** The same row once more (e.g. the same 七事式 with roles changed). */
+  function duplicateTemae(i: number) {
+    const copy: Temae = JSON.parse(JSON.stringify($state.snapshot(s.temae[i])));
+    copy.id = null;
+    s.temae.splice(i + 1, 0, copy);
+    open[i + 1] = true;
   }
 
   async function save() {
     saving = true; err = null;
     try {
-      await api.sessionSave($state.snapshot(s));
+      await api.sessionSave({ ...$state.snapshot(s), format: PEOPLE_FORMAT });
       syncSoon();
       location.hash = "#/";
     } catch (e) {
@@ -236,7 +244,6 @@
   const roKiris = ["yojohan", "sumiro", "mukogiri", "daimegiri", UNKNOWN];
   const RO_HEARTHS = ["ro", "tsurigama", "sukigi"];
   const rooms = ["koma", "yojohan", "hiroma", UNKNOWN];
-  const kinins = [NONE, "kinindate", "kiyotsugu"];
 </script>
 
 {#if loading}
@@ -284,18 +291,22 @@
         {#each teachers() as p}<option value={p.id}>{term(p)}</option>{/each}
       </select>
 
-      <span class="label">{t("session.myRole")}</span>
-      <span class="flex gap-2 items-center">
-        <select class="field w-auto" value={s.my_role ?? ""} onchange={(e) => setSessionMyRole((e.currentTarget.value || null) as MyRole | null)}>
-          <option value="">—</option>
-          {#each MY_ROLES as r}<option value={r}>{t("role." + r)}</option>{/each}
-        </select>
-        <input type="number" min="1" class="field w-16" placeholder="#" bind:value={s.my_seat} disabled={!selfIsGuest} title={t("temae.mySeat")} />
-      </span>
+      {#if event}
+        <span class="label">{t("session.myRole")}</span>
+        <span class="flex gap-2 items-center">
+          <select class="field w-auto" value={s.my_role ?? ""} onchange={(e) => setSessionMyRole((e.currentTarget.value || null) as MyRole | null)}>
+            <option value="">—</option>
+            {#each MY_ROLES as r}<option value={r}>{t("role." + r)}</option>{/each}
+          </select>
+          <input type="number" min="1" class="field w-16" placeholder="#" bind:value={s.my_seat} disabled={!selfIsGuest} title={t("temae.mySeat")} />
+        </span>
+      {:else}
+        <span></span><span></span>
+      {/if}
       <span></span>
       <span class="flex justify-end">
         {#if !showRoster}
-          <button class="btn py-0.5 text-xs" onclick={() => (showRoster = true)}>＋ {t("session.roster")}</button>
+          <button class="btn py-0.5 text-xs" onclick={() => (showRoster = true)}>＋ {t(event ? "session.roster" : "session.members")}</button>
         {/if}
       </span>
 
@@ -306,14 +317,30 @@
     {#if showRoster}
       <div class="pt-2 border-t border-line">
         <div class="flex items-center gap-3 mb-1">
-          <span class="label mb-0 whitespace-nowrap">{t("session.roster")}</span>
-          <span class="text-[11px] text-stone-400 hidden md:inline">{t("session.rosterHelp")}</span>
+          <span class="label mb-0 whitespace-nowrap">{t(event ? "session.roster" : "session.members")}</span>
+          <span class="text-[11px] text-stone-400 hidden md:inline">{t(event ? "session.rosterHelp" : "session.membersHelp")}</span>
           <span class="grow"></span>
           <button class="btn py-0.5 text-xs" onclick={addRosterPerson}>＋ {t("session.addPerson")}</button>
         </div>
-        <p class="text-[11px] text-stone-400 mb-1 md:hidden">{t("session.rosterHelp")}</p>
+        <p class="text-[11px] text-stone-400 mb-1 md:hidden">{t(event ? "session.rosterHelp" : "session.membersHelp")}</p>
+        {#if !event}
+          <div class="flex flex-wrap gap-2">
+            {#each s.persons as p, i (i)}
+              {#if p.role !== "teacher"}
+                <span class="flex gap-1 items-center border border-line rounded-md px-1 py-0.5">
+                  <select class="field py-0.5 w-auto" bind:value={p.person_id}>
+                    <option value={null}>—</option>
+                    {#each others as v}<option value={v.id}>{term(v)}</option>{/each}
+                  </select>
+                  {#if !p.person_id}<input class="field py-0.5 w-28" placeholder={t("temae.nameFree")} bind:value={p.name_free} />{/if}
+                  <button class="px-1 text-stone-400 hover:text-red-600" onclick={() => s.persons.splice(i, 1)}>×</button>
+                </span>
+              {/if}
+            {/each}
+          </div>
+        {/if}
         {#each s.persons as p, i (i)}
-          {#if p.role !== "teacher"}
+          {#if event && p.role !== "teacher"}
             <div class="person-row">
               <input type="number" min="1" class="field py-0.5 order-1 md:order-none" placeholder="#" bind:value={p.seat} disabled={p.role !== "guest"} title={t("temae.seat")} />
               <select class="field py-0.5 order-2 md:order-none" bind:value={p.person_id}>
@@ -322,9 +349,9 @@
               </select>
               <input class="field py-0.5 order-5 md:order-none col-span-2 md:col-span-1" placeholder={t("temae.nameFree")} bind:value={p.name_free} />
               <select class="field py-0.5 order-3 md:order-none" value={p.role} onchange={(e) => setRosterRole(p, e.currentTarget.value as SessionRole)}>
-                {#each ROSTER_ROLES as r}<option value={r}>{t("role." + r)}</option>{/each}
+                {#each [...ROSTER_ROLES, "member"] as r}<option value={r}>{t("role." + r)}</option>{/each}
               </select>
-              <label class="text-xs flex items-center gap-1 whitespace-nowrap order-4 md:order-none"><input type="checkbox" bind:checked={p.is_last} disabled={p.role !== "guest"} />{t("temae.isLast")}</label>
+              <label class="text-xs flex items-center gap-1 whitespace-nowrap order-4 md:order-none"><input type="checkbox" checked={p.yaku.includes("tsume")} onchange={(e) => setRosterTsume(p, e.currentTarget.checked)} disabled={p.role !== "guest"} />{t("temae.isLast")}</label>
               <input class="field py-0.5 order-6 md:order-none" placeholder={t("temae.roleNote")} bind:value={p.role_note} />
               <span class="flex gap-0.5 text-stone-400 order-7 md:order-none">
                 <button class="px-1 hover:text-ink" onclick={() => moveRoster(p, -1)} title="↑">↑</button>
@@ -348,16 +375,16 @@
         </label>
         <label class="col-span-2 md:col-span-1">
           <div class="label">{t("temae.host")}</div>
-          <select class="field" value={tm.host_id ?? ""} onchange={(e) => setHost(tm, e.currentTarget.value)}>
+          <select class="field" value={quickHost(s, tm, vocab.selfId)} onchange={(e) => setHost(tm, e.currentTarget.value)}>
             <option value="">—</option>
             {#each persons as p}<option value={p.id}>{term(p)}</option>{/each}
           </select>
         </label>
         <label>
           <div class="label">{t("temae.myRole")}</div>
-          <select class="field" value={tm.my_role ?? ""} onchange={(e) => setMyRole(tm, (e.currentTarget.value || null) as MyRole | null)}>
+          <select class="field" value={quickMine(s, tm, vocab.selfId)} onchange={(e) => setMyRole(tm, e.currentTarget.value as MyRole | "")}>
             <option value="">—</option>
-            {#each MY_ROLES as r}<option value={r}>{t("role." + r)}</option>{/each}
+            {#each MY_ROLES.filter((r) => r !== "-") as r}<option value={r}>{t("role." + r)}</option>{/each}
           </select>
         </label>
         <button class="btn" onclick={() => (open[i] = !open[i])}>{t("temae.details")} {open[i] ? "▴" : "▾"}</button>
@@ -401,11 +428,6 @@
               <option value={null}>—</option>
               {#each rooms as x}<option value={x}>{axisLabel("room", x)}</option>{/each}
             </select></label>
-          <label><div class="label">{t("temae.kinin")}</div>
-            <select class="field" bind:value={tm.kinin}>
-              <option value={null}>—</option>
-              {#each kinins as x}<option value={x}>{axisLabel("kinin", x)}</option>{/each}
-            </select></label>
           <label><div class="label">{t("session.teacher")}</div>
             <select class="field" bind:value={tm.teacher_id}>
               <option value={null}>—</option>
@@ -413,14 +435,13 @@
             </select></label>
           <label><div class="label">{t("temae.time")}</div>
             <input type="time" class="field" bind:value={tm.time} /></label>
-          <label class="col-span-2"><div class="label">{t("temae.myRole")} memo</div>
-            <input class="field" bind:value={tm.my_role_note} placeholder="月 / 花 / 香 …" /></label>
           <label class="col-span-2 md:col-span-4"><div class="label">{t("temae.note")}</div>
             <textarea class="field min-h-16 resize-y" rows="3" bind:value={tm.note} placeholder={t("temae.notePlaceholder")}></textarea></label>
-          <TemaeExtras temae={tm} isKagetsu={isKagetsu(tm)} {inherited} />
+          <TemaeExtras temae={tm} session={s} isKagetsu={isKagetsu(tm)} isShiki={isShiki(tm)} {inherited} {members} />
         </div>
       {/if}
-      <div class="flex justify-end">
+      <div class="flex justify-end gap-4">
+        <button class="text-xs text-stone-400 hover:text-ink" onclick={() => duplicateTemae(i)} title={t("temae.duplicateHelp")}>{t("temae.duplicate")}</button>
         <button class="text-xs text-stone-400 hover:text-red-600" onclick={() => s.temae.splice(i, 1)}>{t("common.delete")}</button>
       </div>
     </div>

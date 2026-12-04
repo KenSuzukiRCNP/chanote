@@ -11,6 +11,7 @@ const MIGRATIONS: &[(&str, &str)] = &[
     ("004_events", include_str!("../migrations/004_events.sql")),
     ("005_sync", include_str!("../migrations/005_sync.sql")),
     ("006_ro_kiri_attachment_tag", include_str!("../migrations/006_ro_kiri_attachment_tag.sql")),
+    ("007_people", include_str!("../migrations/007_people.sql")),
 ];
 
 /// Data migrations that need Rust (JSON rewriting etc.), run inside the same
@@ -37,6 +38,28 @@ impl Db {
         }
         let conn = Connection::open(path)?;
         Self::from_connection(conn)
+    }
+
+    /// Before opening a database that is about to be upgraded, keep a copy of it next to it
+    /// (`<name>.before-schema-<new version>.sqlite`). Returns the copy's path, or None when
+    /// there is nothing to upgrade (new file, or already current).
+    pub fn copy_before_upgrade(path: &Path) -> Result<Option<std::path::PathBuf>> {
+        if !path.exists() {
+            return Ok(None);
+        }
+        let conn = Connection::open(path)?;
+        let v: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+        let latest = MIGRATIONS.len() as i64;
+        if v == 0 || v >= latest {
+            return Ok(None);
+        }
+        let stem = path.file_stem().and_then(|x| x.to_str()).unwrap_or("chanote");
+        let dest = path.with_file_name(format!("{stem}.before-schema-{latest}.sqlite"));
+        if dest.exists() {
+            return Ok(Some(dest));
+        }
+        conn.execute("VACUUM INTO ?1", [dest.to_string_lossy().to_string()])?;
+        Ok(Some(dest))
     }
 
     /// In-memory database (tests).
