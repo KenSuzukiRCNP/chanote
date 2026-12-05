@@ -23,7 +23,7 @@ export function phaseOf(text: string): string | null {
   return null;
 }
 
-const AXIS_WORDS = ["続き薄", "濃茶", "薄茶", "風炉", "中置", "透木", "釣釜", "総荘", "装荘", "長板", "台子", "運び", "貴人", "点前", "炉", "棚", "OK", "ok"];
+const AXIS_WORDS = ["続き薄", "初炭", "後炭", "濃茶", "薄茶", "風炉", "中置", "透木", "釣釜", "総荘", "装荘", "長板", "台子", "運び", "貴人", "点前", "炉", "棚", "OK", "ok"];
 
 /** Does a ## heading name a variant section (風炉・濃茶, (炉), 点前・風炉, 総荘・炉・薄茶 …)? */
 export function isVariant(heading: string): boolean {

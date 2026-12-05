@@ -9,6 +9,9 @@ one-paragraph English summary; the details are in Japanese.
 
 ## [Unreleased]
 
+### 変更
+- 手順ノート: `## 風炉・初炭` `## 炉・後炭` のような炭手前の節も版（バリエーション）として扱い、比較できるようにした。
+
 ### 予定
 - Android の同期フォルダ対応
 - 同期フォルダの変更ログの整理(古いログをまとめる)
