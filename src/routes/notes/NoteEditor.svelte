@@ -91,7 +91,7 @@
           {#if s.heading}<h2 class="font-semibold text-matcha-deep mt-2">{s.heading}</h2>{/if}
           {#each s.phases as p}
             {#if p.heading}<h3 class="text-sm font-semibold text-stone-600 mt-1">{p.heading}</h3>{/if}
-            <NoteLines items={expandPhase(vaultIndex(), p.items)} showSources={true} />
+            <NoteLines items={expandPhase(vaultIndex(), p.items, 0, doc)} showSources={true} />
           {/each}
         {/each}
       </div>

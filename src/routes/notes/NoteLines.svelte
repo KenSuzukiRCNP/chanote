@@ -48,9 +48,13 @@
         class:line-through={!!it.replacedBy}
         class:bg-sky-50={!!it.from && !it.diff && !it.replacedBy}
         class:bg-amber-50={!!it.diff}
-        style="padding-left: {0.25 + (images === 'only' ? 0 : it.depth) * 1.25}rem"
+        style="padding-left: 0.25rem"
         title={it.from ? t("notes.from", { ref: it.from }) : undefined}
       >
+        <!-- one guide per level: a vertical line shows which line a detail belongs to -->
+        {#if images !== "only"}
+          {#each Array(it.depth) as _, d}<span class="shrink-0 self-stretch w-6 border-l-2 {d === 0 ? 'border-stone-300' : 'border-stone-200'} ml-1"></span>{/each}
+        {/if}
         {#if it.image}
           <NoteImage path={it.image} />
         {:else if editing === i}
@@ -59,8 +63,8 @@
           <button class="btn py-0.5 text-xs" onclick={() => commit(it)}>{t("common.save")}</button>
           <button class="btn py-0.5 text-xs" onclick={() => (editing = null)}>{t("common.cancel")}</button>
         {:else}
-          <span class="text-stone-400 select-none">{it.bullet ? (it.depth ? "◦" : "•") : ""}</span>
-          <span class="grow" class:underline={markUncertain && it.uncertain} class:decoration-wavy={markUncertain && it.uncertain} class:decoration-amber-500={markUncertain && it.uncertain}>
+          <span class="select-none shrink-0 w-3 text-center {it.depth === 0 ? 'text-matcha-deep' : 'text-stone-400'}">{it.bullet ? (it.depth === 0 ? "●" : it.depth === 1 ? "○" : "▪") : ""}</span>
+          <span class="grow {it.depth === 0 ? 'text-ink' : it.depth === 1 ? 'text-[13px] text-stone-700' : 'text-[13px] text-stone-500'}" class:underline={markUncertain && it.uncertain} class:decoration-wavy={markUncertain && it.uncertain} class:decoration-amber-500={markUncertain && it.uncertain}>
             {#if it.ref}
               {#if it.broken}<span class="text-red-600">⚠ {t("notes.brokenRef")}</span>{/if}
               <a class="text-matcha-deep" href={noteHref(it.ref.target)}>→ {it.ref.target.split("#").filter(Boolean).join(" › ")}</a>

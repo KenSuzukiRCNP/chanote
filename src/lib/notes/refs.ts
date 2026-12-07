@@ -22,9 +22,10 @@ export interface RefTarget {
   phase: NotePhase | null;
 }
 
-export function resolveRef(vault: Vault, target: string): RefTarget | null {
+/** `self` is the note the reference is written in: "[[#炉・初炭#準備]]" points into it. */
+export function resolveRef(vault: Vault, target: string, self: NoteDoc | null = null): RefTarget | null {
   const [file, ...heads] = target.split("|")[0].split("#").map((s) => s.trim());
-  const doc = vault.byKey.get(file);
+  const doc = file === "" ? self : vault.byKey.get(file);
   if (!doc) return null;
   if (!heads.length) return { doc, section: null, phase: null };
   if (heads.length >= 2) {
@@ -57,15 +58,15 @@ export interface ShownItem extends NoteItem {
  * A partial one ("→ [[x]] と同様。ただし以下が異なる：" followed by deeper lines) shows the target's
  * lines with each difference line replacing the most similar target line (or appended).
  */
-export function expandPhase(vault: Vault, items: NoteItem[], depth = 0): ShownItem[] {
+export function expandPhase(vault: Vault, items: NoteItem[], depth = 0, self: NoteDoc | null = null): ShownItem[] {
   const out: ShownItem[] = [];
   for (let k = 0; k < items.length; k++) {
     const it = items[k];
     if (!it.ref || depth > 4) { out.push(it); continue; }
-    const tgt = resolveRef(vault, it.ref.target);
+    const tgt = resolveRef(vault, it.ref.target, self);
     const lines = tgt?.phase?.items ?? (tgt?.section ? tgt.section.phases.flatMap((p) => p.items) : null);
     if (!lines) { out.push({ ...it, broken: true }); continue; }
-    const pulled: ShownItem[] = expandPhase(vault, lines, depth + 1).map((x) => ({ ...x, depth: x.depth + it.depth, from: x.from ?? it.ref!.target }));
+    const pulled: ShownItem[] = expandPhase(vault, lines, depth + 1, tgt!.doc).map((x) => ({ ...x, depth: x.depth + it.depth, from: x.from ?? it.ref!.target }));
     // collect difference lines (deeper than the reference line, directly following it)
     const diffs: NoteItem[] = [];
     while (k + 1 < items.length && items[k + 1].depth > it.depth && !items[k + 1].ref) diffs.push(items[++k]);
@@ -87,5 +88,6 @@ export function expandPhase(vault: Vault, items: NoteItem[], depth = 0): ShownIt
 
 /** Lines to compare: expanded, replaced lines dropped, top-level grouping kept. */
 export function compareLines(vault: Vault, phase: NotePhase): ShownItem[] {
-  return expandPhase(vault, phase.items).filter((x) => !x.replacedBy && !x.image && x.text);
+  const self = vault.docs.find((d) => d.sections.some((s) => s.phases.includes(phase))) ?? null;
+  return expandPhase(vault, phase.items, 0, self).filter((x) => !x.replacedBy && !x.image && x.text);
 }

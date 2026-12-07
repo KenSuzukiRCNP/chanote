@@ -518,5 +518,7 @@
   "stats.mergePartsHelp": "七事式の内訳で自分がした点前を「亭主として」に含めて数えます",
   "stats.yaku": "役",
   "stats.times": "回数",
-  "stats.yakuIn": "主な点前"
+  "stats.yakuIn": "主な点前",
+  "notes.vaultHelpMobile": "「保管庫を選ぶ」で、ファイルの画面から iCloud Drive → Obsidian → 点前ノート のフォルダを選んでください。次回からは自動で開きます。iPhone では閲覧のみで、編集は「Obsidianで開く」から Obsidian で行います。",
+  "notes.downloading": "iCloud からノートをダウンロード中({n}件)。届いたものから表示します。"
 }

@@ -518,5 +518,7 @@
   "stats.mergePartsHelp": "Include what I did inside a 七事式 in the 'as host' counts",
   "stats.yaku": "Role",
   "stats.times": "Times",
-  "stats.yakuIn": "Mostly in"
+  "stats.yakuIn": "Mostly in",
+  "notes.vaultHelpMobile": "Tap \"Choose vault\" and pick iCloud Drive → Obsidian → your vault (e.g. 点前ノート) in the Files screen. It reopens automatically next time. On iPhone notes are read-only; edit them in Obsidian with \"Open in Obsidian\".",
+  "notes.downloading": "Downloading notes from iCloud ({n} left). They appear as they arrive."
 }

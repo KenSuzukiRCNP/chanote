@@ -6,6 +6,7 @@
   import { notes, loadNotes, userDocs, vaultIndex } from "$lib/notes/store.svelte";
   import { variants } from "$lib/notes/parse";
   import { vocab } from "$lib/vocab.svelte";
+  import { platform } from "$lib/platform.svelte";
   import { buildListing, curriculumOf, presetFor, nameKey, type NewNotePreset, type CurItem, type CurGroup } from "$lib/notes/curriculum";
   import type { NoteDoc } from "$lib/notes/model";
   import VaultSetup from "./VaultSetup.svelte";
@@ -87,15 +88,16 @@
     <h1 class="text-lg font-semibold">{t("notes.title")}</h1>
     <span class="grow"></span>
     {#if notes.path}
-      <button class="btn" onclick={startBlank}>{t("notes.new.button")}</button>
+      {#if !platform.mobile}<button class="btn" onclick={startBlank}>{t("notes.new.button")}</button>{/if}
       <a class="btn" href="#/compare">{t("notes.compare")}</a>
       {#if books.length}<a class="btn" href={"#/note/" + encodeURIComponent(books[0].path.replace(/\.md$/, ""))}>{t("notes.books")}</a>{/if}
-      <a class="btn" href="#/proposals">{t("notes.proposals")}{#if openProposals}<span class="ml-1 rounded-full bg-amber-500 text-white text-[11px] px-1.5">{openProposals}</span>{/if}</a>
+      {#if !platform.mobile}<a class="btn" href="#/proposals">{t("notes.proposals")}{#if openProposals}<span class="ml-1 rounded-full bg-amber-500 text-white text-[11px] px-1.5">{openProposals}</span>{/if}</a>{/if}
       <button class="btn" onclick={() => loadNotes(true)} disabled={notes.loading}>{notes.loading ? t("common.loading") : t("notes.reload")}</button>
     {/if}
   </div>
 
   {#if notes.error}<div class="card border-red-300 text-red-700 text-sm">{notes.error}</div>{/if}
+  {#if notes.pending > 0}<div class="text-xs text-stone-500">{t("notes.downloading", { n: notes.pending })}</div>{/if}
 
   {#if creating && notes.path}
     {#key presetKey}<NewNote {preset} onclose={() => { creating = false; preset = null; }} />{/key}
@@ -145,7 +147,11 @@
                       {@render badges(d)}
                     {/each}
                   {:else}
-                    <button class="text-stone-400 hover:text-matcha border border-dashed border-stone-300 hover:border-matcha rounded px-1.5 text-left" title={t("notes.placeholderHelp")} onclick={() => startFor(it.item, it.group)}>＋ {it.item.ja}</button>
+                    {#if platform.mobile}
+                      <span class="text-stone-400 border border-dashed border-stone-300 rounded px-1.5">{it.item.ja}</span>
+                    {:else}
+                      <button class="text-stone-400 hover:text-matcha border border-dashed border-stone-300 hover:border-matcha rounded px-1.5 text-left" title={t("notes.placeholderHelp")} onclick={() => startFor(it.item, it.group)}>＋ {it.item.ja}</button>
+                    {/if}
                   {/if}
                 </li>
               {/each}

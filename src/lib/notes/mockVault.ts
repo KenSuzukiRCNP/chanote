@@ -80,6 +80,32 @@ stub("点前/重ね茶碗のメモ.md", "重ね茶碗のメモ", "lineage: 小�
 stub("七事式/且座.md", "且座", "lineage: 七事式\n");
 stub("割稽古/帛紗の扱い.md", "帛紗の扱い");
 stub("資料/道具の名前.md", "道具の名前");
+put("基準/炭手前・炉.md", `---
+title: 炭手前・炉
+kind: 基準
+---
+
+# 炭手前・炉
+
+## 炉・初炭
+### 準備
+- 炭斗に炭を組む
+  - 胴炭を手前に
+    - 割れ目を客側に向けない #要確認
+- 灰器に湿し灰
+### 釜をかける
+- 鐶を掛けて釜を据える
+  - 釜のゆがみを正す
+- 前茶のあとは → [[#炉・初炭（前茶のあと）]]
+
+## 炉・初炭（前茶のあと）
+### 準備
+- → [[#炉・初炭#準備]]
+### 釜に水を注いで釜をかける
+- 灰器を持って帰り、水次を持ち出す %%サンプル%%
+  - 蓋置を扱って釜正面に
+- 水を注ぎ、茶巾で釜を清める
+`);
 put("_提案/2026-11-30-サンプル.md", `---
 kind: 表記統一
 status: 未処理
@@ -97,6 +123,8 @@ export function mockNotes(cmd: string, args: Record<string, unknown>): unknown {
   switch (cmd) {
     case "notes_vault": return { path: vault, suggestions: ["/mock/点前ノート"] };
     case "notes_vault_set": vault = String(args.path) || null; return undefined;
+    case "notes_vault_choose": vault = "/mock/点前ノート"; return vault;
+    case "notes_prepare": return 0;
     case "notes_list": return Object.entries(files).map(([path, f]) => ({ path, mtime: f.mtime, size: f.text.length }));
     case "notes_read": {
       const f = files[String(args.path)];

@@ -22,8 +22,13 @@ export function inlineSegments(text: string): Seg[] {
   return out;
 }
 
-/** Route for a link target "file#heading#heading". */
+/** Route for a link target "file#heading#heading". "#heading" (no file) is a heading of the
+ *  note being shown (taken from the current route). */
 export function noteHref(target: string): string {
-  const [file, ...heads] = target.split("#");
+  let [file, ...heads] = target.split("|")[0].split("#");
+  if (!file.trim()) {
+    const m = (typeof location !== "undefined" ? location.hash : "").match(/^#\/note\/([^/]+)/);
+    file = m ? decodeURIComponent(m[1]) : "";
+  }
   return "#/note/" + encodeURIComponent(file) + (heads.length ? "/" + encodeURIComponent(heads.join("#")) : "");
 }

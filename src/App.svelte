@@ -84,7 +84,7 @@
       await loadVocab();
       ready = true;
       void startAutoSync();
-      if (!info.mobile) void loadNotes();
+      void loadNotes();
     } catch (e) {
       error = String(e);
     }
@@ -96,7 +96,7 @@
   const nav: { href: string; key: string; match: string; desktop?: boolean }[] = [
     { href: "#/", key: "nav.home", match: "home" },
     { href: "#/stats", key: "nav.stats", match: "stats" },
-    { href: "#/notes", key: "nav.notes", match: "notes", desktop: true },
+    { href: "#/notes", key: "nav.notes", match: "notes" },
     { href: "#/lists", key: "nav.lists", match: "lists" },
     { href: "#/settings", key: "nav.settings", match: "settings" },
   ];
@@ -179,17 +179,20 @@
       {#key route.a}<NoteView file={route.a ?? ""} anchor={route.b ?? null} />{/key}
     {:else if route.name === "compare"}
       <Compare a={route.a ?? ""} b={route.b ?? ""} />
-    {:else if route.name === "proposals"}
+    {:else if route.name === "proposals" && !platform.mobile}
       <Proposals file={route.a ?? ""} />
-    {:else if route.name === "edit-note"}
+    {:else if route.name === "edit-note" && !platform.mobile}
       {#key route.a}<NoteEditor file={route.a ?? ""} />{/key}
+    {:else if route.name === "proposals" || route.name === "edit-note"}
+      <Notes />
     {/if}
   </main>
 
   <!-- phone: bottom tabs -->
   <nav class="md:hidden fixed bottom-0 inset-x-0 border-t border-line bg-white/95 backdrop-blur flex pb-[env(safe-area-inset-bottom)]">
     {#each nav.filter((n) => !n.desktop || !platform.mobile) as n}
-      <a href={n.href} class="flex-1 text-center py-2 text-xs" class:text-matcha-deep={route.name === n.match} class:font-semibold={route.name === n.match} class:text-stone-500={route.name !== n.match}>{t(n.key)}</a>
+      {@const on = route.name === n.match || (n.match === "notes" && NOTE_ROUTES.includes(route.name))}
+      <a href={n.href} class="flex-1 text-center py-2 text-xs" class:text-matcha-deep={on} class:font-semibold={on} class:text-stone-500={!on}>{t(n.key)}</a>
     {/each}
   </nav>
 </div>

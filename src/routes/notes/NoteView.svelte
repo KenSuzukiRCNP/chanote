@@ -7,6 +7,7 @@
   // sources, uncertain lines, and the practice records of the matching temae.
   import { onMount, tick, untrack } from "svelte";
   import { api } from "$lib/api";
+  import { platform } from "$lib/platform.svelte";
   import { t, term } from "$lib/i18n.svelte";
   import { fmtDate } from "$lib/format";
   import { homeFilter, resetHomeFilter } from "$lib/homeFilter.svelte";
@@ -52,7 +53,7 @@
   const doc = $derived.by(() => { void notes.version; return vaultIndex().byKey.get(file) ?? null; });
 
   function lines(items: import("$lib/notes/model").NoteItem[]): ShownItem[] {
-    return expand ? expandPhase(vaultIndex(), items) : items;
+    return expand ? expandPhase(vaultIndex(), items, 0, doc) : items;
   }
 
   // practice records of the matching temae
@@ -142,7 +143,7 @@
             {/each}
           </div>
         </div>
-        <a class="btn" href={"#/edit-note/" + encodeURIComponent(doc.path.replace(/\.md$/, ""))}>{t("notes.edit.open")}</a>
+        {#if !platform.mobile}<a class="btn" href={"#/edit-note/" + encodeURIComponent(doc.path.replace(/\.md$/, ""))}>{t("notes.edit.open")}</a>{/if}
         <button class="btn" onclick={openObsidian}>{t("notes.openObsidian")}</button>
       </div>
       <div class="flex flex-wrap gap-3 items-center text-sm">
@@ -216,7 +217,7 @@
                   {/if}
                   {#if !folded[`p:${si}:${pi}`]}
                     <NoteLines items={shown} maxDepth={level} showSources={sources} markUncertain={uncertain} {images}
-                      editable={true} onconfirm={confirmItem} onedit={editItem} />
+                      editable={!platform.mobile} onconfirm={platform.mobile ? undefined : confirmItem} onedit={platform.mobile ? undefined : editItem} />
                   {/if}
                 {/if}
               {/each}

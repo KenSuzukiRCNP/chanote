@@ -33,6 +33,8 @@ struct AppState {
     open: RwLock<Open>,
     /// iOS: sync folder path resolved from its bookmark (access is held for the session)
     sync_parent: std::sync::Mutex<Option<PathBuf>>,
+    /// iOS: notes vault path resolved from its bookmark (access is held for the session)
+    notes_root: std::sync::Mutex<Option<PathBuf>>,
 }
 
 impl AppState {
@@ -499,6 +501,7 @@ fn backup_restore(state: State<AppState>, path: String) -> CmdResult<usize> {
         *guard = reopened;
     }
     *state.sync_parent.lock().unwrap() = None;
+    *state.notes_root.lock().unwrap() = None;
     n
 }
 
@@ -652,6 +655,7 @@ fn sync_disable(state: State<AppState>) -> CmdResult<()> {
     o.db.sync_reset().map_err(e)?;
     let _ = o.db.conn().execute("DELETE FROM setting WHERE key IN ('sync_parent','sync_bookmark')", []);
     *state.sync_parent.lock().unwrap() = None;
+    *state.notes_root.lock().unwrap() = None;
     Ok(())
 }
 
@@ -745,6 +749,7 @@ fn profile_switch(state: State<AppState>, id: String) -> CmdResult<()> {
         *guard = new;
     }
     *state.sync_parent.lock().unwrap() = None;
+    *state.notes_root.lock().unwrap() = None;
     f.last = id;
     f.save(&state.root).map_err(e)
 }
@@ -752,13 +757,37 @@ fn profile_switch(state: State<AppState>, id: String) -> CmdResult<()> {
 // ---- procedure notes (手順ノート) ----------------------------------------------
 
 const NOTES_VAULT_KEY: &str = "notes_vault";
+/// iOS: security-scoped bookmark of the vault folder (chosen with the system picker)
+const NOTES_BOOKMARK_KEY: &str = "notes_bookmark";
 
-/// The configured vault folder (per profile).
-fn notes_root(state: &State<AppState>) -> CmdResult<PathBuf> {
-    match state.o().db.get_setting(NOTES_VAULT_KEY).map_err(e)? {
-        Some(p) if !p.is_empty() => Ok(PathBuf::from(p)),
-        _ => Err("notes vault is not set".into()),
+/// The configured vault folder (per profile). On iOS access is re-opened through the saved
+/// bookmark (once per launch); the folder is usually iCloud Drive/Obsidian/<vault>.
+fn notes_root(app: &tauri::AppHandle) -> CmdResult<PathBuf> {
+    let state = app.state::<AppState>();
+    if let Some(p) = state.notes_root.lock().unwrap().clone() {
+        return Ok(p);
     }
+    let path = if cfg!(target_os = "ios") {
+        let bookmark = state.o().db.get_setting(NOTES_BOOKMARK_KEY).map_err(e)?.filter(|b| !b.is_empty())
+            .ok_or("notes vault is not set")?;
+        let f = app.native().restore_access(&bookmark)?;
+        if let Some(b) = f.bookmark.as_deref().filter(|b| *b != bookmark) {
+            state.o().db.set_setting(NOTES_BOOKMARK_KEY, b).map_err(e)?;
+        }
+        PathBuf::from(f.path.ok_or("notes vault unavailable")?)
+    } else {
+        match state.o().db.get_setting(NOTES_VAULT_KEY).map_err(e)? {
+            Some(p) if !p.is_empty() => PathBuf::from(p),
+            _ => return Err("notes vault is not set".into()),
+        }
+    };
+    *state.notes_root.lock().unwrap() = Some(path.clone());
+    Ok(path)
+}
+
+/// Run file work off the main thread (the iOS native calls must not block it).
+async fn off_main<T: Send + 'static>(f: impl FnOnce() -> CmdResult<T> + Send + 'static) -> CmdResult<T> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(e)?
 }
 
 #[derive(Serialize)]
@@ -771,7 +800,7 @@ struct NotesVault {
 #[tauri::command]
 fn notes_vault(app: tauri::AppHandle, state: State<AppState>) -> CmdResult<NotesVault> {
     let path = state.o().db.get_setting(NOTES_VAULT_KEY).map_err(e)?.filter(|p| !p.is_empty());
-    let suggestions = app.path().home_dir().map(|h| chanote_core::notes::suggest_vaults(&h)).unwrap_or_default();
+    let suggestions = if MOBILE { vec![] } else { app.path().home_dir().map(|h| chanote_core::notes::suggest_vaults(&h)).unwrap_or_default() };
     Ok(NotesVault { path, suggestions })
 }
 
@@ -780,27 +809,63 @@ fn notes_vault_set(state: State<AppState>, path: String) -> CmdResult<()> {
     if !path.is_empty() && !Path::new(&path).is_dir() {
         return Err(format!("folder not found: {path}"));
     }
+    *state.notes_root.lock().unwrap() = None;
+    if path.is_empty() {
+        state.o().db.set_setting(NOTES_BOOKMARK_KEY, "").map_err(e)?;
+    }
     state.o().db.set_setting(NOTES_VAULT_KEY, &path).map_err(e)
 }
 
+/// iOS: choose the vault folder with the system picker (keeps a bookmark for later launches).
 #[tauri::command]
-fn notes_list(state: State<AppState>) -> CmdResult<Vec<chanote_core::notes::NoteFile>> {
-    chanote_core::notes::list(&notes_root(&state)?).map_err(e)
+async fn notes_vault_choose(app: tauri::AppHandle) -> CmdResult<String> {
+    off_main(move || {
+        let f = app.native().pick_folder()?;
+        if f.cancelled {
+            return Err("cancelled".to_string());
+        }
+        let path = f.path.ok_or("no folder")?;
+        let state = app.state::<AppState>();
+        state.o().db.set_setting(NOTES_BOOKMARK_KEY, f.bookmark.as_deref().unwrap_or_default()).map_err(e)?;
+        state.o().db.set_setting(NOTES_VAULT_KEY, &path).map_err(e)?;
+        *state.notes_root.lock().unwrap() = Some(PathBuf::from(&path));
+        Ok(path)
+    })
+    .await
+}
+
+/// iOS: ask iCloud to download notes that are only in the cloud; returns how many are still
+/// pending (0 elsewhere). The list is read again once they have arrived.
+#[tauri::command]
+async fn notes_prepare(app: tauri::AppHandle) -> CmdResult<u32> {
+    off_main(move || {
+        let root = notes_root(&app)?;
+        if !cfg!(target_os = "ios") {
+            return Ok(0);
+        }
+        Ok(app.native().ensure_downloaded(&root.display().to_string())?.pending)
+    })
+    .await
 }
 
 #[tauri::command]
-fn notes_read(state: State<AppState>, path: String) -> CmdResult<chanote_core::notes::NoteText> {
-    chanote_core::notes::read(&notes_root(&state)?, &path).map_err(e)
+async fn notes_list(app: tauri::AppHandle) -> CmdResult<Vec<chanote_core::notes::NoteFile>> {
+    off_main(move || chanote_core::notes::list(&notes_root(&app)?).map_err(e)).await
 }
 
 #[tauri::command]
-fn notes_write(state: State<AppState>, path: String, text: String, expected_mtime: Option<i64>, stamp: String) -> CmdResult<i64> {
-    chanote_core::notes::write(&notes_root(&state)?, &path, &text, expected_mtime, &stamp).map_err(e)
+async fn notes_read(app: tauri::AppHandle, path: String) -> CmdResult<chanote_core::notes::NoteText> {
+    off_main(move || chanote_core::notes::read(&notes_root(&app)?, &path).map_err(e)).await
 }
 
 #[tauri::command]
-fn notes_asset(state: State<AppState>, path: String) -> CmdResult<String> {
-    chanote_core::notes::asset_data_url(&notes_root(&state)?, &path).map_err(e)
+async fn notes_write(app: tauri::AppHandle, path: String, text: String, expected_mtime: Option<i64>, stamp: String) -> CmdResult<i64> {
+    off_main(move || chanote_core::notes::write(&notes_root(&app)?, &path, &text, expected_mtime, &stamp).map_err(e)).await
+}
+
+#[tauri::command]
+async fn notes_asset(app: tauri::AppHandle, path: String) -> CmdResult<String> {
+    off_main(move || chanote_core::notes::asset_data_url(&notes_root(&app)?, &path).map_err(e)).await
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -815,7 +880,7 @@ pub fn run() {
             std::fs::create_dir_all(&root)?;
             let f = Profiles::load(&root)?;
             let open = open_profile(&root, &f.last)?;
-            app.manage(AppState { root, open: RwLock::new(open), sync_parent: std::sync::Mutex::new(None) });
+            app.manage(AppState { root, open: RwLock::new(open), sync_parent: std::sync::Mutex::new(None), notes_root: std::sync::Mutex::new(None) });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -882,6 +947,8 @@ pub fn run() {
             sync_conflict_resolve,
             notes_vault,
             notes_vault_set,
+            notes_vault_choose,
+            notes_prepare,
             notes_list,
             notes_read,
             notes_write,

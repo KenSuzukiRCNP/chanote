@@ -9,15 +9,34 @@ one-paragraph English summary; the details are in Japanese.
 
 ## [Unreleased]
 
-### 変更
-- 手順ノート: `## 風炉・初炭` `## 炉・後炭` のような炭手前の節も版（バリエーション）として扱い、比較できるようにした。
-
 ### 予定
 - Android の同期フォルダ対応
 - 同期フォルダの変更ログの整理(古いログをまとめる)
 - 人物・場所の入力補完(コンボボックス)
 - 統計の期間の任意指定、CSV の列選択
 - 流派パック(裏千家以外)の追加 ── [docs/school-packs.md](docs/school-packs.md) 参照
+
+## [0.9.1] - 2026-12-07
+
+**Summary.** Procedure notes on iPhone/iPad: choose the Obsidian vault in iCloud Drive once
+and browse the notes in textbook order, read them with references expanded and textbook
+figures, and compare sections; editing stays in Obsidian ("Open in Obsidian"). Notes only in
+iCloud are downloaded first. Sections of charcoal procedures (炉・初炭 …) and cases written
+in brackets (炉・初炭（前茶のあと）) are procedure sections that can be compared, and
+references inside the same note (`→ [[#炉・初炭#準備]]`) work. Nested list levels are easier
+to tell apart.
+
+### 追加
+- **iPhone・iPad で手順ノートを見る**: 下のタブに「手順ノート」。「保管庫を選ぶ」でファイルの画面から iCloud Drive → Obsidian → 保管庫 を選ぶと、
+  次回から自動で開きます。一覧(教則本順・フォルダ別)、ノート(記述レベル・参照の展開・図)、比較、記録の「手順」リンクが使えます。
+  iCloud にしかないノートは先にダウンロードし、届いたものから表示します(「ダウンロード中 n件」)。
+  iPhone では閲覧のみで、編集・新しいノート・修正提案は Mac で。「Obsidianで開く」で iPhone の Obsidian に渡せます。
+- **場合分けの節**: `## 炉・初炭（前茶のあと）` のように、手順の語のあとに（　）で場合を書いた節も手順の節として扱い、比較できます。
+- **同じノートの中の参照**: `- → [[#炉・初炭#準備]]`、文中の `[[#炉・初炭]]`。
+
+### 変更
+- 手順ノート: `## 風炉・初炭` `## 炉・後炭` のような炭手前の節も版（バリエーション）として扱い、比較できるようにした。
+- ノートの箇条書き: 段ごとに字下げを深くし、縦の線でどの行にぶら下がるかを示し、行頭の記号を段で変え(● ○ ▪)、2段目以降は少し小さい字に。
 
 ## [0.9.0] - 2026-12-04
 
@@ -388,7 +407,8 @@ release builds for macOS, Windows and Linux.
   ホバーで表示。名前は日本語かアルファベットのどちらか一方だけでも登録できます。
 - アプリアイコン、macOS(Apple Silicon / Intel)・Windows・Linux 向けの配布ビルド。
 
-[Unreleased]: https://github.com/KenSuzukiRCNP/chanote/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/KenSuzukiRCNP/chanote/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/KenSuzukiRCNP/chanote/releases/tag/v0.9.1
 [0.9.0]: https://github.com/KenSuzukiRCNP/chanote/releases/tag/v0.9.0
 [0.8.1]: https://github.com/KenSuzukiRCNP/chanote/releases/tag/v0.8.1
 [0.8.0]: https://github.com/KenSuzukiRCNP/chanote/releases/tag/v0.8.0

@@ -27,10 +27,17 @@ const AXIS_WORDS = ["続き薄", "初炭", "後炭", "濃茶", "薄茶", "風炉
 
 /** Does a ## heading name a variant section (風炉・濃茶, (炉), 点前・風炉, 総荘・炉・薄茶 …)? */
 export function isVariant(heading: string): boolean {
-  let r = heading.replace(/[*_\s・()（）:：/／、]/g, "");
-  if (!r || !["風炉", "炉", "濃茶", "薄茶", "中置"].some((a) => r.includes(a))) return false;
-  for (const a of AXIS_WORDS) r = r.replaceAll(a, "");
-  return r.length <= 1;
+  const axesOnly = (h: string) => {
+    let r = h.replace(/[*_\s・()（）:：/／、]/g, "");
+    if (!r || !["風炉", "炉", "濃茶", "薄茶", "中置"].some((a) => r.includes(a))) return false;
+    for (const a of AXIS_WORDS) r = r.replaceAll(a, "");
+    return r.length <= 1;
+  };
+  if (axesOnly(heading)) return true;
+  // a case of a procedure: axis words followed by a qualifier in brackets,
+  // e.g. 「炉・初炭（前茶のあと）」「風炉・濃茶 (長板)」
+  const m = heading.match(/^(.*?)\s*[（(][^（）()]+[）)]\s*$/);
+  return !!m && m[1].trim() !== "" && axesOnly(m[1]);
 }
 
 const HIDDEN = /%%(.*?)%%/g;

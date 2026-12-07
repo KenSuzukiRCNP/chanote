@@ -17,7 +17,10 @@ export const notes = $state({
   /** bumped whenever docs change (Vault itself is not reactive) */
   version: 0,
   loaded: false,
+  /** iOS: notes still downloading from iCloud (the list is read again until 0) */
+  pending: 0,
 });
+let retries = 0;
 
 const cache = new Map<string, { mtime: number; text: string; doc: NoteDoc }>();
 let index: Vault = buildVault([]);
@@ -41,6 +44,10 @@ export async function loadNotes(force = false): Promise<void> {
     notes.path = v.path;
     notes.suggestions = v.suggestions;
     if (!v.path) { notes.files = []; index = buildVault([]); notes.version++; return; }
+    // iOS: notes only in iCloud are downloaded first; read what is here and look again soon
+    notes.pending = await api.notesPrepare();
+    if (notes.pending > 0 && retries < 30) { retries++; setTimeout(() => void loadNotes(), 4000); }
+    else if (notes.pending === 0) retries = 0;
     const files = await api.notesList();
     const keep = new Set(files.map((f) => f.path));
     for (const k of [...cache.keys()]) if (!keep.has(k)) cache.delete(k);

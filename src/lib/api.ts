@@ -113,6 +113,10 @@ export const api = {
   // procedure notes (手順ノート): Markdown vault
   notesVault: () => invoke<{ path: string | null; suggestions: string[] }>("notes_vault"),
   notesVaultSet: (path: string) => invoke<void>("notes_vault_set", { path }),
+  /** iOS: system folder picker; returns the chosen vault path */
+  notesVaultChoose: () => invoke<string>("notes_vault_choose"),
+  /** iOS: start iCloud downloads of cloud-only notes; returns how many are pending */
+  notesPrepare: () => invoke<number>("notes_prepare"),
   notesList: () => invoke<NoteFile[]>("notes_list"),
   notesRead: (path: string) => invoke<{ text: string; mtime: number }>("notes_read", { path }),
   /** Writes with a backup in _履歴/<stamp>/; fails if the file changed since `expectedMtime`. */
