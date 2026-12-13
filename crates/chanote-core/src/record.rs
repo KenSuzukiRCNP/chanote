@@ -183,7 +183,7 @@ impl Db {
         let Some(mut s) = head else { return Ok(None) };
 
         let mut st = conn.prepare(
-            "SELECT person_id, name_free, role, seat, is_last, role_note, yaku FROM session_person WHERE session_id = ?1 ORDER BY ord, id",
+            "SELECT person_id, name_free, role, seat, is_last, role_note, yaku, online, site_id, site_free FROM session_person WHERE session_id = ?1 ORDER BY ord, id",
         )?;
         s.persons = st
             .query_map([id], |r| {
@@ -197,6 +197,9 @@ impl Db {
                     is_last: r.get::<_, i64>(4)? != 0 && !yaku.iter().any(|y| y == "tsume"),
                     yaku,
                     role_note: r.get(5)?,
+                    online: r.get::<_, i64>(7)? != 0,
+                    site_id: r.get(8)?,
+                    site_free: r.get(9)?,
                 })
             })?
             .collect::<rusqlite::Result<_>>()?;
@@ -241,7 +244,7 @@ impl Db {
         for t in temae.iter_mut() {
             let tid = t.id.unwrap();
             let mut st = conn.prepare(
-                "SELECT person_id, name_free, role, seat, is_last, role_note, yaku
+                "SELECT person_id, name_free, role, seat, is_last, role_note, yaku, online, site_id, site_free
                  FROM temae_person WHERE temae_id = ?1 ORDER BY id",
             )?;
             t.persons = st
@@ -255,6 +258,9 @@ impl Db {
                         is_last: r.get::<_, i64>(4)? != 0 && !yaku.iter().any(|y| y == "tsume"),
                         yaku,
                         role_note: r.get(5)?,
+                        online: r.get::<_, i64>(7)? != 0,
+                        site_id: r.get(8)?,
+                        site_free: r.get(9)?,
                     })
                 })?
                 .collect::<rusqlite::Result<_>>()?;
@@ -335,10 +341,10 @@ impl Db {
         };
         for (i, p) in s.persons.iter().enumerate() {
             tx.execute(
-                "INSERT INTO session_person (session_id, person_id, name_free, role, ord, seat, is_last, role_note, yaku)
-                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+                "INSERT INTO session_person (session_id, person_id, name_free, role, ord, seat, is_last, role_note, yaku, online, site_id, site_free)
+                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)",
                 params![id, p.person_id, p.name_free, p.role, i as i64, p.seat, p.yaku.iter().any(|y| y == "tsume") as i64,
-                        p.role_note, yaku_to(&p.yaku)],
+                        p.role_note, yaku_to(&p.yaku), p.online as i64, p.site_id, p.site_free],
             )?;
         }
         for (i, t) in s.temae.iter().enumerate() {
@@ -427,10 +433,10 @@ fn insert_temae(tx: &Transaction, session_id: i64, ord: i64, t: &Temae) -> Resul
     let tid = tx.last_insert_rowid();
     for p in &t.persons {
         tx.execute(
-            "INSERT INTO temae_person (temae_id, person_id, name_free, role, seat, is_last, role_note, yaku)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
+            "INSERT INTO temae_person (temae_id, person_id, name_free, role, seat, is_last, role_note, yaku, online, site_id, site_free)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
             params![tid, p.person_id, p.name_free, p.role, p.seat, p.yaku.iter().any(|y| y == "tsume") as i64,
-                    p.role_note, yaku_to(&p.yaku)],
+                    p.role_note, yaku_to(&p.yaku), p.online as i64, p.site_id, p.site_free],
         )?;
     }
     for (i, part) in t.parts.iter().enumerate() {
@@ -533,6 +539,7 @@ mod tests {
                         is_last: false,
                         yaku: vec![],
                         role_note: None,
+                        ..Default::default()
                     }],
                     ..Default::default()
                 },

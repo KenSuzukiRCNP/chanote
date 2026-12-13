@@ -16,6 +16,26 @@ one-paragraph English summary; the details are in Japanese.
 - 統計の期間の任意指定、CSV の列選択
 - 流派パック(裏千家以外)の追加 ── [docs/school-packs.md](docs/school-packs.md) 参照
 
+## [0.9.2] - 2026-12-13
+
+**Summary.** Better counting of who did what. Rows of a 七事式 can list people as "in the
+party" (参加・一座) when roles are not fixed or not recorded — new participants of a 七事式 row
+get it by default. Statistics show the number of days (distinct dates, so splitting a day
+into several records no longer changes it) and count rows you only watched (見学) and
+七事式 parties apart from rows as a guest. Every participant can be marked online and given a
+site (which room, for lessons that connect several rooms; usually empty); your own online
+mark is the record's "Online". Export format 6 (additive).
+
+### 追加
+- **点前行の参加者の役に「参加（一座）」**: 花月のように役が入れ替わる式や、誰が何の役をしたか残っていない七事式で使う。七事式の行で参加者を足すと、この役で入る。「?（不明）」は「役はあったが記録が無い」の意味のまま。
+- **参加者ごとの「オンライン」と「拠点」**: 会の名簿（いた人・茶事の名簿）と点前行の参加者の両方。拠点は場所の一覧から選ぶか自由に書く（空でよい）。自分の「オンライン」は記録の「オンライン」と同じもの。
+- **統計に「日」**: 記録のある日付の数。1回の稽古を複数の記録に分けても変わらない。
+
+### 変更
+- 統計の合計で、**見学**と**参加（七事式）**を「同席」（客・半東・水屋）から分けて数える。人・場所別の「同席」も同様。
+- CSV の参加者欄に拠点 `<拠点>` とオンライン `~` を付ける。
+- エクスポート形式 6（項目の追加のみ。古い形式はそのまま読み込める）。
+
 ## [0.9.1] - 2026-12-07
 
 **Summary.** Procedure notes on iPhone/iPad: choose the Obsidian vault in iCloud Drive once

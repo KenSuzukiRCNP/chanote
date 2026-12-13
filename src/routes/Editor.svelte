@@ -13,6 +13,7 @@
   import type { Session, SessionPerson, Temae, MyRole, SessionRole } from "$lib/types";
   import { isEvent, inherited as inheritedOf, quickHost, quickMine, setHost as setHostOf, setMine, addPartsForTsukimono, selfRow, hostRow } from "$lib/people";
   import TemaeExtras from "./TemaeExtras.svelte";
+  import PersonWhere from "./PersonWhere.svelte";
   import TemaePicker from "./TemaePicker.svelte";
   import PhotoStrip from "./PhotoStrip.svelte";
 
@@ -333,6 +334,7 @@
                     {#each others as v}<option value={v.id}>{term(v)}</option>{/each}
                   </select>
                   {#if !p.person_id}<input class="field py-0.5 w-28" placeholder={t("temae.nameFree")} bind:value={p.name_free} />{/if}
+                  <PersonWhere {p} session={s} isSelf={p.person_id === vocab.selfId} cls="w-40" />
                   <button class="px-1 text-stone-400 hover:text-red-600" onclick={() => s.persons.splice(i, 1)}>×</button>
                 </span>
               {/if}
@@ -353,6 +355,7 @@
               </select>
               <label class="text-xs flex items-center gap-1 whitespace-nowrap order-4 md:order-none"><input type="checkbox" checked={p.yaku.includes("tsume")} onchange={(e) => setRosterTsume(p, e.currentTarget.checked)} disabled={p.role !== "guest"} />{t("temae.isLast")}</label>
               <input class="field py-0.5 order-6 md:order-none" placeholder={t("temae.roleNote")} bind:value={p.role_note} />
+              <PersonWhere {p} session={s} isSelf={p.person_id === vocab.selfId} cls="order-8 md:order-none col-span-2 md:col-span-1" />
               <span class="flex gap-0.5 text-stone-400 order-7 md:order-none">
                 <button class="px-1 hover:text-ink" onclick={() => moveRoster(p, -1)} title="↑">↑</button>
                 <button class="px-1 hover:text-ink" onclick={() => moveRoster(p, 1)} title="↓">↓</button>

@@ -98,12 +98,24 @@ impl Db {
                    AND (?1 IS NULL OR s.date >= ?1) AND (?2 IS NULL OR s.date <= ?2)
                    AND (?3 IS NULL OR s.place_id = ?3) AND (?4 IS NULL OR s.practice = ?4)),
                (SELECT COUNT(*) FROM temae t JOIN session s ON s.id = t.session_id
-                 WHERE t.my_role IS NOT NULL AND t.my_role NOT IN ('teishu', '-')
+                 WHERE t.my_role IS NOT NULL AND t.my_role NOT IN ('teishu', '-', 'kengaku', 'za')
                    AND (?1 IS NULL OR s.date >= ?1) AND (?2 IS NULL OR s.date <= ?2)
                    AND (?3 IS NULL OR s.place_id = ?3) AND (?4 IS NULL OR s.practice = ?4)),
                (SELECT MIN(date) FROM session), (SELECT MAX(date) FROM session),
                (SELECT COALESCE(SUM(p.count), 0) FROM temae_part p JOIN temae t ON t.id = p.temae_id JOIN session s ON s.id = t.session_id
                  WHERE p.by_me = 1
+                   AND (?1 IS NULL OR s.date >= ?1) AND (?2 IS NULL OR s.date <= ?2)
+                   AND (?3 IS NULL OR s.place_id = ?3) AND (?4 IS NULL OR s.practice = ?4)),
+               (SELECT COUNT(*) FROM temae t JOIN session s ON s.id = t.session_id
+                 WHERE t.my_role = 'kengaku'
+                   AND (?1 IS NULL OR s.date >= ?1) AND (?2 IS NULL OR s.date <= ?2)
+                   AND (?3 IS NULL OR s.place_id = ?3) AND (?4 IS NULL OR s.practice = ?4)),
+               (SELECT COUNT(*) FROM temae t JOIN session s ON s.id = t.session_id
+                 WHERE t.my_role = 'za'
+                   AND (?1 IS NULL OR s.date >= ?1) AND (?2 IS NULL OR s.date <= ?2)
+                   AND (?3 IS NULL OR s.place_id = ?3) AND (?4 IS NULL OR s.practice = ?4)),
+               (SELECT COUNT(DISTINCT s.date) FROM session s
+                 WHERE s.date IS NOT NULL
                    AND (?1 IS NULL OR s.date >= ?1) AND (?2 IS NULL OR s.date <= ?2)
                    AND (?3 IS NULL OR s.place_id = ?3) AND (?4 IS NULL OR s.practice = ?4))",
             params![f.since, f.until, f.place_id, f.practice.map(|b| b as i64)],
@@ -115,6 +127,9 @@ impl Db {
                     first_date: r.get(3)?,
                     last_date: r.get(4)?,
                     parts_by_me: r.get(5)?,
+                    temae_as_kengaku: r.get(6)?,
+                    temae_as_za: r.get(7)?,
+                    days: r.get(8)?,
                 })
             },
         )?;
@@ -259,21 +274,21 @@ impl Db {
                 SELECT COALESCE(t.teacher_id, (SELECT sp.person_id FROM session_person sp WHERE sp.session_id = s.id AND sp.role='teacher' ORDER BY sp.ord LIMIT 1)) AS k,
                        s.id AS sid, s.date AS d,
                        CASE WHEN t.my_role='teishu' THEN 1 ELSE 0 END AS host,
-                       CASE WHEN t.my_role IS NOT NULL AND t.my_role NOT IN ('teishu','-') THEN 1 ELSE 0 END AS oth
+                       CASE WHEN t.my_role IS NOT NULL AND t.my_role NOT IN ('teishu','-','kengaku','za') THEN 1 ELSE 0 END AS oth
                 FROM temae t JOIN session s ON s.id = t.session_id
                 WHERE (?1 IS NULL OR s.date >= ?1) AND (?2 IS NULL OR s.date <= ?2) AND (?3 IS NULL OR s.place_id = ?3) AND (?4 IS NULL OR s.practice = ?4)
               ) WHERE k IS NOT NULL GROUP BY k ORDER BY 2 DESC",
             "place" => "SELECT k, COUNT(DISTINCT sid), SUM(host), SUM(oth), MIN(d), MAX(d) FROM (
                 SELECT s.place_id AS k, s.id AS sid, s.date AS d,
                        CASE WHEN t.my_role='teishu' THEN 1 ELSE 0 END AS host,
-                       CASE WHEN t.my_role IS NOT NULL AND t.my_role NOT IN ('teishu','-') THEN 1 ELSE 0 END AS oth
+                       CASE WHEN t.my_role IS NOT NULL AND t.my_role NOT IN ('teishu','-','kengaku','za') THEN 1 ELSE 0 END AS oth
                 FROM session s LEFT JOIN temae t ON t.session_id = s.id
                 WHERE (?1 IS NULL OR s.date >= ?1) AND (?2 IS NULL OR s.date <= ?2) AND (?3 IS NULL OR s.place_id = ?3) AND (?4 IS NULL OR s.practice = ?4)
               ) WHERE k IS NOT NULL GROUP BY k ORDER BY 2 DESC",
             // whose temae did I attend (host ≠ me)
             "host" => "SELECT k, COUNT(DISTINCT sid), 0, SUM(oth), MIN(d), MAX(d) FROM (
                 SELECT COALESCE(t.host_id, 'free:' || t.host_free) AS k, s.id AS sid, s.date AS d,
-                       CASE WHEN t.my_role IS NOT NULL AND t.my_role NOT IN ('teishu','-') THEN 1 ELSE 0 END AS oth
+                       CASE WHEN t.my_role IS NOT NULL AND t.my_role NOT IN ('teishu','-','kengaku','za') THEN 1 ELSE 0 END AS oth
                 FROM temae t JOIN session s ON s.id = t.session_id
                 WHERE t.my_role IS NOT NULL AND t.my_role <> 'teishu'
                   AND (t.host_id IS NOT NULL OR t.host_free IS NOT NULL)
@@ -348,7 +363,17 @@ impl Db {
 pub struct StatsTotals {
     pub sessions: i64,
     pub temae_as_host: i64,
+    /// rows where I was a guest, 半東 or 水屋 (v0.9.2: 見学 and 参加 are counted apart)
     pub temae_as_other: i64,
+    /// v0.9.2: rows I only watched (見学)
+    #[serde(default)]
+    pub temae_as_kengaku: i64,
+    /// v0.9.2: rows of a 七事式 I took part in without a fixed role (参加・一座)
+    #[serde(default)]
+    pub temae_as_za: i64,
+    /// v0.9.2: distinct dates with a record (does not depend on how a day is split into records)
+    #[serde(default)]
+    pub days: i64,
     pub first_date: Option<String>,
     pub last_date: Option<String>,
     /// procedures I did inside other rows (内訳), counted with their count
@@ -575,5 +600,49 @@ mod tests {
         assert_eq!(ny("kinin"), 1);
         assert_eq!(ny("shokyaku"), 1);
         assert_eq!(ny("kiyotsugu"), 0);
+    }
+
+    /// v0.9.2: 見学 and 参加 (za) are counted apart from guests; days are distinct dates;
+    /// online and 拠点 of participants are kept, and the user's rows follow session.online.
+    #[test]
+    fn za_kengaku_days_online() {
+        use crate::model::{SessionPerson, TemaePerson, PEOPLE_FORMAT};
+        let db = Db::open_in_memory().unwrap();
+        db.pack_install(&crate::pack::Pack::from_yaml(crate::pack::URASENKE_YAML).unwrap()).unwrap();
+        let me = db.self_person_id().unwrap();
+        db.vocab_upsert(&crate::model::Vocab { id: "person.a".into(), kind: "person".into(), ja: "A".into(), romaji: None, en: None, parent_id: None, sort: None, origin: "user".into(), archived: false, meta: None }).unwrap();
+        let row = |id: &str, my: &str| Temae {
+            temae_id: Some(id.into()),
+            persons: vec![
+                TemaePerson { person_id: Some(me.clone()), role: my.into(), online: false, ..Default::default() },
+                TemaePerson { person_id: Some("person.a".into()), role: "za".into(), online: true, site_free: Some("北八畳".into()), ..Default::default() },
+            ],
+            ..Default::default()
+        };
+        let mut s1 = Session {
+            date: Some("2026-12-01".into()),
+            form: "koshukai".into(),
+            online: true,
+            format: PEOPLE_FORMAT,
+            persons: vec![SessionPerson { person_id: Some("person.a".into()), role: "member".into(), online: true, site_id: Some("  ".into()), site_free: Some("自宅".into()), ..Default::default() }],
+            temae: vec![row("temae.urasenke.kagetsu", "za"), row("temae.urasenke.hiradate.usucha", "kengaku")],
+            ..Default::default()
+        };
+        let id = db.session_save(&s1).unwrap();
+        // the same day, split into a second record
+        s1.temae = vec![row("temae.urasenke.hiradate.usucha", "kyaku")];
+        s1.online = false;
+        db.session_save(&s1).unwrap();
+        let t = db.stats_totals(&StatsFilter::default()).unwrap();
+        assert_eq!((t.sessions, t.days), (2, 1));
+        assert_eq!((t.temae_as_za, t.temae_as_kengaku, t.temae_as_other), (1, 1, 1));
+        let back = db.session_get(id).unwrap().unwrap();
+        assert_eq!(back.temae[0].my_role.as_deref(), Some("za"));
+        let mine = back.temae[0].persons.iter().find(|p| p.person_id.as_deref() == Some(me.as_str())).unwrap();
+        assert!(mine.online, "the user's rows follow session.online");
+        let a = &back.temae[0].persons[1];
+        assert!(a.online);
+        assert_eq!(a.site_free.as_deref(), Some("北八畳"));
+        assert_eq!((back.persons[0].site_id.as_deref(), back.persons[0].site_free.as_deref()), (None, Some("自宅")));
     }
 }

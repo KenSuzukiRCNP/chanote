@@ -34,6 +34,7 @@ fn stance_of(my_role: &str) -> Option<(&'static str, Option<&'static str>)> {
         "hanto" => ("hanto", None),
         "mizuya" => ("mizuya", None),
         "kengaku" => ("kengaku", None),
+        "za" => ("za", None),
         "kyaku" => ("kyaku", None),
         "shokyaku" => ("kyaku", Some("shokyaku")),
         "tsume" => ("kyaku", Some("tsume")),
@@ -54,7 +55,7 @@ pub fn my_role_of(role: &str, yaku: &[String]) -> Option<String> {
             }
             .into(),
         ),
-        "teishu" | "hanto" | "mizuya" | "kengaku" => Some(role.into()),
+        "teishu" | "hanto" | "mizuya" | "kengaku" | "za" => Some(role.into()),
         _ => None,
     }
 }
@@ -128,6 +129,9 @@ pub fn inherited(s: &Session, self_id: &str) -> Vec<TemaePerson> {
             is_last: false,
             yaku: p.yaku.clone(),
             role_note: p.role_note.clone(),
+            online: p.online,
+            site_id: p.site_id.clone(),
+            site_free: p.site_free.clone(),
         })
         .collect();
     if let Some((role, y)) = s.my_role.as_deref().and_then(stance_of) {
@@ -142,6 +146,7 @@ pub fn inherited(s: &Session, self_id: &str) -> Vec<TemaePerson> {
                 role: role.into(),
                 seat: if role == "kyaku" { s.my_seat } else { None },
                 yaku: y.map(|x| vec![x.to_string()]).unwrap_or_default(),
+                online: s.online,
                 ..Default::default()
             },
         );
@@ -187,6 +192,7 @@ impl Db {
                 is_last: false,
                 yaku: p.yaku.clone(),
                 role_note: p.role_note.clone(),
+                ..Default::default()
             })
             .collect();
         let session_host = s.persons.iter().find(|p| p.role == "host").map(|p| (p.person_id.clone(), p.name_free.clone()));
@@ -313,7 +319,15 @@ impl Db {
     /// Recompute the derived fields of every row (host, my role, by_me) and tidy 役.
     pub fn derive_people(&self, s: &mut Session) -> Result<()> {
         let me = self.self_person_id()?;
+        // the user's online flag is the record's (session.online); the user's own rows copy it
+        let online = s.online;
+        fn tidy_site(id: &mut Option<String>, free: &mut Option<String>) {
+            if id.as_deref().is_some_and(|x| x.trim().is_empty()) { *id = None; }
+            if free.as_deref().is_some_and(|x| x.trim().is_empty()) || id.is_some() { *free = None; }
+        }
         for p in s.persons.iter_mut() {
+            if p.person_id.as_deref() == Some(me.as_str()) { p.online = online; }
+            tidy_site(&mut p.site_id, &mut p.site_free);
             if p.is_last {
                 add_yaku(&mut p.yaku, "tsume");
                 p.is_last = false;
@@ -326,6 +340,8 @@ impl Db {
         let snapshot = s.clone();
         for t in s.temae.iter_mut() {
             for p in t.persons.iter_mut() {
+                if p.person_id.as_deref() == Some(me.as_str()) { p.online = online; }
+                tidy_site(&mut p.site_id, &mut p.site_free);
                 if p.is_last {
                     add_yaku(&mut p.yaku, "tsume");
                     p.is_last = false;

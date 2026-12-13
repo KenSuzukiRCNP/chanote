@@ -27,11 +27,12 @@ export function inherited(s: Session, selfId: string): TemaePerson[] {
       person_id: p.person_id, name_free: p.name_free,
       role: p.role === "host" ? "teishu" : p.role === "guest" ? "kyaku" : (p.role as TemaePerson["role"]),
       seat: p.seat, yaku: [...(p.yaku ?? [])], role_note: p.role_note,
+      online: !!p.online, site_id: p.site_id ?? null, site_free: p.site_free ?? null,
     }));
   const st = stanceOf(s.my_role);
   if (st) {
     if (st.role === "teishu") out = out.filter((p) => p.role !== "teishu");
-    out.unshift({ person_id: selfId, name_free: null, role: st.role, seat: st.role === "kyaku" ? s.my_seat : null, yaku: st.yaku ? [st.yaku] : [], role_note: null });
+    out.unshift({ person_id: selfId, name_free: null, role: st.role, seat: st.role === "kyaku" ? s.my_seat : null, yaku: st.yaku ? [st.yaku] : [], role_note: null, online: s.online });
   }
   return out;
 }
@@ -50,7 +51,7 @@ export function myRoleOf(p: TemaePerson | undefined): MyRole | null {
 
 function stanceOf(r: MyRole | null | undefined): { role: TemaePerson["role"]; yaku: string | null } | null {
   switch (r) {
-    case "teishu": case "hanto": case "mizuya": case "kengaku": case "kyaku": return { role: r, yaku: null };
+    case "teishu": case "hanto": case "mizuya": case "kengaku": case "za": case "kyaku": return { role: r, yaku: null };
     case "shokyaku": return { role: "kyaku", yaku: "shokyaku" };
     case "tsume": return { role: "kyaku", yaku: "tsume" };
     default: return null;
@@ -163,8 +164,9 @@ export function part(temaeId: string | null, byRole: string | null): TemaePart {
 
 /** Derive host_id / my_role … like the backend (browser mock). */
 export function derive(s: Session, selfId: string) {
+  for (const p of s.persons) if (p.person_id === selfId) p.online = s.online;
   for (const tm of s.temae) {
-    for (const p of tm.persons) p.yaku = cleanYaku(p.yaku ?? []);
+    for (const p of tm.persons) { p.yaku = cleanYaku(p.yaku ?? []); if (p.person_id === selfId) p.online = s.online; }
     const eff = effective(s, tm, selfId);
     const h = eff.find((p) => p.role === "teishu");
     tm.host_id = h?.person_id ?? null;

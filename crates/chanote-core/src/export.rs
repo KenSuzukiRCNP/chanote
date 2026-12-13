@@ -10,7 +10,8 @@ use std::collections::HashMap;
 /// 4: v0.8 (temae.ro_kiri; shelf procedures — older files are normalized on import).
 /// 5: v0.9+ (participants incl. self and host with 役, 内訳; session.format = 2; the 貴人
 ///    axis is gone — older files are converted on import, see people.rs).
-pub const SCHEMA_VERSION: u32 = 5;
+/// 6: v0.9.2 (participants: online, 拠点 site_id / site_free; role `za`). Additive.
+pub const SCHEMA_VERSION: u32 = 6;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct ExportDoc {
@@ -88,17 +89,21 @@ impl Db {
                 .map(|p| p.name_free.clone().unwrap_or_else(|| name(&p.person_id)))
                 .collect::<Vec<_>>()
                 .join("; ");
-            // 名前(役割)@席[役,役]
-            let fmt_person = |n: String, role: &str, seat: Option<i64>, yaku: &[String]| -> String {
+            // 名前(役割)@席[役,役]<拠点>~   (~ = online)
+            let fmt_person = |n: String, role: &str, seat: Option<i64>, yaku: &[String], online: bool,
+                              site_id: &Option<String>, site_free: &Option<String>| -> String {
                 let r = match role { "guest" | "kyaku" | "member" => String::new(), other => format!("({other})") };
                 let seat = seat.map(|x| format!("@{x}")).unwrap_or_default();
                 let y = if yaku.is_empty() { String::new() } else { format!("[{}]", yaku.join(",")) };
-                format!("{n}{r}{seat}{y}")
+                let site = site_free.clone().or_else(|| site_id.as_ref().map(|_| name(site_id)));
+                let site = site.filter(|x| !x.is_empty()).map(|x| format!("<{x}>")).unwrap_or_default();
+                let on = if online { "~" } else { "" };
+                format!("{n}{r}{seat}{y}{site}{on}")
             };
             let roster_rows: Vec<&crate::model::SessionPerson> = s.persons.iter().filter(|p| p.role != "teacher").collect();
             let roster = roster_rows
                 .iter()
-                .map(|p| fmt_person(p.name_free.clone().unwrap_or_else(|| name(&p.person_id)), &p.role, p.seat, &p.yaku))
+                .map(|p| fmt_person(p.name_free.clone().unwrap_or_else(|| name(&p.person_id)), &p.role, p.seat, &p.yaku, p.online, &p.site_id, &p.site_free))
                 .collect::<Vec<_>>()
                 .join("; ");
             let me = self.self_person_id()?;
@@ -106,7 +111,7 @@ impl Db {
                 // effective participants (a 茶事・茶会 row without its own inherits the roster)
                 let participants = crate::people::effective(&s, t, &me)
                     .iter()
-                    .map(|p| fmt_person(p.name_free.clone().unwrap_or_else(|| name(&p.person_id)), &p.role, p.seat, &p.yaku))
+                    .map(|p| fmt_person(p.name_free.clone().unwrap_or_else(|| name(&p.person_id)), &p.role, p.seat, &p.yaku, p.online, &p.site_id, &p.site_free))
                     .collect::<Vec<_>>()
                     .join("; ");
                 // 内訳: 点前 — 誰 ×回数
@@ -274,8 +279,8 @@ mod tests {
         let lines: Vec<&str> = csv.split("\r\n").collect();
         assert!(lines[0].starts_with("session_id,date,"));
         assert!(lines[1].contains("松風庵,chaji,正午の茶事,0,teishu,1,"), "{}", lines[1]);
-        // participants: me (with the 役 from the old note), then the roster copied into the row
-        assert!(lines[1].contains("自分(teishu)[月]; 佐藤さん@1[shokyaku]; Lee(hanto)"), "{}", lines[1]);
+        // participants: me (with the 役 from the old note; ~ = online, as the record), then the roster copied into the row
+        assert!(lines[1].contains("自分(teishu)[月]~; 佐藤さん@1[shokyaku]; Lee(hanto)"), "{}", lines[1]);
         assert!(lines[1].contains("花月之式,濃茶付花月"));
         assert!(lines[1].contains("自分,teishu,,"), "{}", lines[1]);
         // 内訳 from 濃茶付: 濃茶 by the host

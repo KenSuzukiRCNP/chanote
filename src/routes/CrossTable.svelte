@@ -32,7 +32,7 @@
     katte: ["jun", "gyaku"],
     room: ["koma", "yojohan", "hiroma"],
     ro_kiri: ["yojohan", "sumiro", "mukogiri", "daimegiri"],
-    my_role: ["teishu", "shokyaku", "kyaku", "tsume", "hanto", "mizuya", "kengaku", "-"],
+    my_role: ["teishu", "shokyaku", "kyaku", "tsume", "hanto", "mizuya", "kengaku", "za", "-"],
     session_my_role: ["teishu", "shokyaku", "kyaku", "tsume", "hanto", "mizuya", "kengaku", "-"],
     form: ["temae", "chaji", "chakai", "koshukai"],
     practice: ["practice", "real"],

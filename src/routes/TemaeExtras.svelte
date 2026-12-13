@@ -7,6 +7,7 @@
   import { TSUKIMONO, TEMAE_ROLES, YAKU_FIXED, YAKU_SUGGEST, type Temae, type Session, type TemaePerson, type SessionPerson, type TemaePart } from "$lib/types";
   import { cleanYaku, effective, nextSeat, warnings, addPartsForTsukimono, part, isEvent } from "$lib/people";
   import TemaePicker from "./TemaePicker.svelte";
+  import PersonWhere from "./PersonWhere.svelte";
 
   let { temae, session, isKagetsu, isShiki, inherited = [], members = [] }: {
     temae: Temae; session: Session; isKagetsu: boolean; isShiki: boolean; inherited?: TemaePerson[]; members?: SessionPerson[];
@@ -29,7 +30,9 @@
   const warn = $derived(warnings(temae, vocab.selfId));
 
   function addPerson(from: Partial<TemaePerson> = {}) {
-    const p: TemaePerson = { person_id: null, name_free: null, role: "kyaku", seat: nextSeat(temae.persons), yaku: [], role_note: null, ...from };
+    // 七事式: roles are often not fixed or not recorded → 参加 (一座) by default
+    const role: TemaePerson["role"] = isShiki ? "za" : "kyaku";
+    const p: TemaePerson = { person_id: null, name_free: null, role, seat: nextSeat(temae.persons), yaku: [], role_note: null, online: false, ...from };
     if (p.role !== "kyaku") p.seat = null;
     temae.persons.push(p);
   }
@@ -179,6 +182,7 @@
                onchange={(e) => { addYaku(p, e.currentTarget.value); e.currentTarget.value = ""; }} />
       </span>
       <input class="field py-0.5 order-7 md:order-none" placeholder={t("temae.roleNote")} bind:value={p.role_note} />
+      <PersonWhere {p} {session} isSelf={p.person_id === vocab.selfId} cls="order-8 md:order-none col-span-2 md:col-span-1" />
       <span class="flex gap-0.5 text-stone-400 order-4 md:order-none">
         <button class="px-1 hover:text-ink" onclick={() => move(i, -1)} title="↑">↑</button>
         <button class="px-1 hover:text-ink" onclick={() => move(i, 1)} title="↓">↓</button>

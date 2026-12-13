@@ -148,7 +148,7 @@ mod tests {
         let copy = crate::Db::copy_before_upgrade(&path).unwrap().expect("a copy before upgrading");
         assert!(copy.exists());
         let db = crate::Db::open(&path).unwrap();
-        assert_eq!(db.schema_version().unwrap(), 7);
+        assert_eq!(db.schema_version().unwrap(), 8);
         assert!(crate::Db::copy_before_upgrade(&path).unwrap().is_none(), "current: no copy");
         // v0.9 conversion of the old rows
         assert_eq!(db.upgrade_people_all().unwrap(), 2);

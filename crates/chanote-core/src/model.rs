@@ -96,12 +96,13 @@ pub struct ResolvedTemae {
 /// Session forms (what happened). `practice` says whether it was a rehearsal / lesson.
 pub const SESSION_FORMS: &[&str] = &["temae", "chaji", "chakai", "koshukai", "?"];
 /// My role at an event or in a temae. `tsume` = last guest (お詰).
-pub const MY_ROLES: &[&str] = &["teishu", "hanto", "mizuya", "shokyaku", "kyaku", "tsume", "kengaku", "-"];
+pub const MY_ROLES: &[&str] = &["teishu", "hanto", "mizuya", "shokyaku", "kyaku", "tsume", "kengaku", "za", "-"];
 /// Roles in the session roster. Roles other than teacher / member are used for 茶事・茶会;
 /// `member` = was there (lessons, 講習会), a candidate for the rows' participants.
 pub const SESSION_ROLES: &[&str] = &["teacher", "host", "guest", "hanto", "mizuya", "kengaku", "member"];
-/// Stance of a participant in a temae row (v0.9). `?` = unknown.
-pub const TEMAE_ROLES: &[&str] = &["teishu", "hanto", "mizuya", "kyaku", "kengaku", "?"];
+/// Stance of a participant in a temae row (v0.9). `?` = unknown (there was a role, not
+/// recorded); `za` (v0.9.2) = in the party of a 七事式 where roles are not fixed (花月 …).
+pub const TEMAE_ROLES: &[&str] = &["teishu", "hanto", "mizuya", "kyaku", "kengaku", "za", "?"];
 /// 役 with a fixed meaning (others are free text): 貴人, 清次, 正客, 詰.
 pub const YAKU_FIXED: &[&str] = &["kinin", "kiyotsugu", "shokyaku", "tsume"];
 /// Current format of the people data in a session (v0.9: participants incl. self and host,
@@ -204,6 +205,14 @@ pub struct SessionPerson {
     pub yaku: Vec<String>,
     #[serde(default)]
     pub role_note: Option<String>,
+    /// v0.9.2: took part online
+    #[serde(default)]
+    pub online: bool,
+    /// v0.9.2: 拠点 — where this person was (networked rooms): a place, or free text
+    #[serde(default)]
+    pub site_id: Option<String>,
+    #[serde(default)]
+    pub site_free: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -272,6 +281,14 @@ pub struct TemaePerson {
     pub yaku: Vec<String>,
     #[serde(default)]
     pub role_note: Option<String>,
+    /// v0.9.2: took part online
+    #[serde(default)]
+    pub online: bool,
+    /// v0.9.2: 拠点 — where this person was (networked rooms): a place, or free text
+    #[serde(default)]
+    pub site_id: Option<String>,
+    #[serde(default)]
+    pub site_free: Option<String>,
 }
 
 /// One line of a row's 内訳: a procedure done inside it (濃茶 in 濃茶付花月, the 花's 薄茶 …).

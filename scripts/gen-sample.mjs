@@ -403,7 +403,7 @@ function upgrade(s) {
 }
 sessions.forEach(upgrade);
 
-const doc = { app: "chanote", schema_version: 5, exported_at: "2026-10-11T00:00:00Z", vocab, sessions };
+const doc = { app: "chanote", schema_version: 6, exported_at: "2026-10-11T00:00:00Z", vocab, sessions };
 fs.mkdirSync(path.join(root, "samples"), { recursive: true });
 fs.writeFileSync(path.join(root, "samples/sample-data.json"), JSON.stringify(doc, null, 1) + "\n");
 console.log(`sessions: ${sessions.length}, temae: ${sessions.reduce((a, s) => a + s.temae.length, 0)}, vocab: ${vocab.length}`);

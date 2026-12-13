@@ -12,6 +12,7 @@ const MIGRATIONS: &[(&str, &str)] = &[
     ("005_sync", include_str!("../migrations/005_sync.sql")),
     ("006_ro_kiri_attachment_tag", include_str!("../migrations/006_ro_kiri_attachment_tag.sql")),
     ("007_people", include_str!("../migrations/007_people.sql")),
+    ("008_online_site", include_str!("../migrations/008_online_site.sql")),
 ];
 
 /// Data migrations that need Rust (JSON rewriting etc.), run inside the same

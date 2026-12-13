@@ -38,14 +38,15 @@ export type DatePrec = "day" | "month" | "year" | "unknown";
 /** What happened: ordinary lesson / stand-alone procedures, a chaji, a chakai, a workshop, or unknown. */
 export type SessionForm = "temae" | "chaji" | "chakai" | "koshukai" | "?";
 export const SESSION_FORMS: SessionForm[] = ["temae", "chaji", "chakai", "koshukai", "?"];
-export type MyRole = "teishu" | "hanto" | "mizuya" | "shokyaku" | "kyaku" | "tsume" | "kengaku" | "-";
-export const MY_ROLES: MyRole[] = ["teishu", "shokyaku", "kyaku", "tsume", "hanto", "mizuya", "kengaku", "-"];
+export type MyRole = "teishu" | "hanto" | "mizuya" | "shokyaku" | "kyaku" | "tsume" | "kengaku" | "za" | "-";
+export const MY_ROLES: MyRole[] = ["teishu", "shokyaku", "kyaku", "tsume", "hanto", "mizuya", "kengaku", "za", "-"];
 export type SessionRole = "teacher" | "host" | "guest" | "hanto" | "mizuya" | "kengaku" | "member";
 /** Roster roles at 茶事・茶会 (inherited by rows without participants of their own). */
 export const ROSTER_ROLES: SessionRole[] = ["guest", "host", "hanto", "mizuya", "kengaku"];
-/** Stance of a participant in a temae row (v0.9). */
-export type TemaeRole = "teishu" | "hanto" | "mizuya" | "kyaku" | "kengaku" | "?";
-export const TEMAE_ROLES: TemaeRole[] = ["teishu", "kyaku", "hanto", "mizuya", "kengaku", "?"];
+/** Stance of a participant in a temae row (v0.9). `za` (v0.9.2) = in the party of a 七事式
+ *  without a fixed role (花月 …); `?` = there was a role, not recorded. */
+export type TemaeRole = "teishu" | "hanto" | "mizuya" | "kyaku" | "kengaku" | "za" | "?";
+export const TEMAE_ROLES: TemaeRole[] = ["teishu", "kyaku", "hanto", "mizuya", "kengaku", "za", "?"];
 /** 役 with a fixed meaning; anything else is free text (月, 花, 東 …). */
 export const YAKU_FIXED = ["kinin", "kiyotsugu", "shokyaku", "tsume"] as const;
 /** Suggested free 役 (七事式 etc.). */
@@ -61,6 +62,10 @@ export interface SessionPerson {
   /** 役 (tsume = お詰, shokyaku = 正客 …) */
   yaku: string[];
   role_note: string | null;
+  /** v0.9.2: took part online; 拠点 (a place id, or free text) */
+  online?: boolean;
+  site_id?: string | null;
+  site_free?: string | null;
 }
 
 /** A participant of a temae row; the user is the row whose person_id is the self person. */
@@ -71,6 +76,10 @@ export interface TemaePerson {
   seat: number | null;
   yaku: string[];
   role_note: string | null;
+  /** v0.9.2: took part online; 拠点 (a place id, or free text). The user's own rows follow session.online. */
+  online?: boolean;
+  site_id?: string | null;
+  site_free?: string | null;
 }
 
 /** 内訳: a procedure done inside a row (七事式) and who did it. */
@@ -245,7 +254,12 @@ export interface EventRow {
 export interface StatsTotals {
   sessions: number;
   temae_as_host: number;
+  /** as guest, 半東 or 水屋 (v0.9.2: without 見学 and 参加) */
   temae_as_other: number;
+  temae_as_kengaku: number;
+  temae_as_za: number;
+  /** distinct dates with a record */
+  days: number;
   first_date: string | null;
   last_date: string | null;
   parts_by_me: number;

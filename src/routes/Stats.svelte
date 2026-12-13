@@ -145,9 +145,12 @@
 {#if totals}
   <div class="flex gap-x-6 gap-y-1 text-sm mb-4 text-stone-600 flex-wrap">
     <span><b class="text-ink text-lg">{totals.sessions}</b> {t("stats.sessions")}</span>
+    <span title={t("stats.daysHelp")}><b class="text-ink text-lg">{totals.days}</b> {t("stats.dayCount")}</span>
     <span><b class="text-ink text-lg">{totals.temae_as_host}</b> {t("stats.asHost")}</span>
     {#if totals.parts_by_me}<span><b class="text-ink text-lg">{totals.parts_by_me}</b> {t("stats.asPart")}</span>{/if}
     <span><b class="text-ink text-lg">{totals.temae_as_other}</b> {t("stats.asOther")}</span>
+    {#if totals.temae_as_za}<span title={t("stats.asZaHelp")}><b class="text-ink text-lg">{totals.temae_as_za}</b> {t("stats.asZa")}</span>{/if}
+    {#if totals.temae_as_kengaku}<span><b class="text-ink text-lg">{totals.temae_as_kengaku}</b> {t("stats.asKengaku")}</span>{/if}
     {#if totals.first_date}<span class="text-stone-400">{totals.first_date} – {totals.last_date}</span>{/if}
   </div>
 {/if}

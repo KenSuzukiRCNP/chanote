@@ -242,6 +242,7 @@ pub fn swap_self(doc: &mut ExportDoc, self_as: &str, my_self_id: &str, original_
                         is_last: false,
                         yaku: vec![],
                         role_note: author_note,
+                        ..Default::default()
                     });
                 }
             }
@@ -482,7 +483,7 @@ mod tests {
             date: Some("2026-05-01".into()),
             temae: vec![
                 Temae { temae_id: Some("temae.urasenke.karamono".into()), host_id: Some(author.clone()), my_role: Some("teishu".into()),
-                        persons: vec![crate::model::TemaePerson { person_id: Some("person.anna".into()), name_free: None, role: "kyaku".into(), seat: Some(1), is_last: false, yaku: vec![], role_note: None }],
+                        persons: vec![crate::model::TemaePerson { person_id: Some("person.anna".into()), name_free: None, role: "kyaku".into(), seat: Some(1), is_last: false, yaku: vec![], role_note: None, ..Default::default() }],
                         ..Default::default() },
                 Temae { temae_id: Some("temae.urasenke.hiradate".into()), host_id: Some("person.anna".into()), my_role: Some("kengaku".into()), ..Default::default() },
             ],

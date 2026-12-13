@@ -247,7 +247,10 @@ export async function invoke<T>(cmd: string, args: Record<string, unknown> = {})
       const t = all.flatMap((s) => s.temae);
       const dates = all.map((s) => s.date).filter(Boolean) as string[];
       return { sessions: all.length, temae_as_host: t.filter((x) => x.my_role === "teishu").length,
-        temae_as_other: t.filter((x) => x.my_role && x.my_role !== "teishu" && x.my_role !== "-").length,
+        temae_as_other: t.filter((x) => x.my_role && !["teishu", "-", "kengaku", "za"].includes(x.my_role)).length,
+        temae_as_kengaku: t.filter((x) => x.my_role === "kengaku").length,
+        temae_as_za: t.filter((x) => x.my_role === "za").length,
+        days: new Set(dates).size,
         parts_by_me: t.flatMap((x) => x.parts ?? []).filter((x) => x.by_me).reduce((a, x) => a + x.count, 0),
         first_date: dates.sort()[0] ?? null, last_date: dates.sort().at(-1) ?? null } as T;
     }
