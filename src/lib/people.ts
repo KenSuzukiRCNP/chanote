@@ -111,7 +111,12 @@ export function setMine(s: Session, tm: Temae, role: MyRole | "", selfId: string
   let me = selfRow(tm, selfId);
   const st = stanceOf(role || null);
   if (!st) { if (me) tm.persons.splice(tm.persons.indexOf(me), 1); return; }
-  if (!me) { me = { person_id: selfId, name_free: null, role: st.role, seat: null, yaku: [], role_note: null }; tm.persons.unshift(me); }
+  if (!me) {
+    tm.persons.unshift({ person_id: selfId, name_free: null, role: st.role, seat: null, yaku: [], role_note: null });
+    // read it back: in the editor tm.persons is reactive state, which stores a proxy of the
+    // object, so the object we built is no longer `===` to the row (the loops below compare)
+    me = tm.persons[0];
+  }
   me.role = st.role;
   me.yaku = me.yaku.filter((y) => y !== "shokyaku" && y !== "tsume");
   if (st.role === "teishu") {

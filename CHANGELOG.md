@@ -16,6 +16,15 @@ one-paragraph English summary; the details are in Japanese.
 - 統計の期間の任意指定、CSV の列選択
 - 流派パック(裏千家以外)の追加 ── [docs/school-packs.md](docs/school-packs.md) 参照
 
+## [0.9.3] - 2026-12-16
+
+Fixes two small editor bugs: choosing yourself as host in a procedure row now makes your own
+role 亭主 (it fell back to 客), and choosing 台子点前 (or 立礼) prefills its shelf.
+
+### 修正
+- 点前行の「亭主」に自分を選ぶと、右隣の「自分」が亭主にならず客になっていた（自分の参加者行を作った直後、同じ行を別の亭主とみなして客に戻していた）。
+- 点前で「台子点前」を選んでも棚に台子が入らなかった。「台子点前」は台子、「立礼」は立礼棚を既定で入れる（流派パック 2026.12.3）。一覧で編集済みの点前は既定値を上書きしない。
+
 ## [0.9.2] - 2026-12-13
 
 **Summary.** Better counting of who did what. Rows of a 七事式 can list people as "in the

@@ -399,6 +399,9 @@ mod tests {
         let r = db.resolve_temae("temae.urasenke.shin-no-gyo").unwrap();
         assert_eq!(r.axes.tana.as_deref(), Some("tana.urasenke.daisu.shin"));
         assert!(db.vocab_get("tana.urasenke.daisu.shin").unwrap().is_some());
+        // a procedure done only with one shelf (group) prefills it: 台子点前 → 台子
+        let r = db.resolve_temae("temae.urasenke.daisu-temae.usucha").unwrap();
+        assert_eq!(r.axes.tana.as_deref(), Some("tana.urasenke.daisu"));
         // 御所籠 is an alias of 色紙点
         let r = db.resolve_temae("temae.urasenke.gosho-kago").unwrap();
         assert_eq!(r.temae_id, "temae.urasenke.shikishidate");

@@ -39,7 +39,7 @@
 # Ids are stable identifiers, never shown to users. Do not rename; archive instead.
 
 id: urasenke
-version: "2026.12.2"
+version: "2026.12.3"
 name: { ja: 裏千家, romaji: Urasenke, en: Urasenke school }
 
 categories:
@@ -117,7 +117,7 @@ temae:
     romaji: ryūrei
     en: Table-style procedure
     category: ryurei
-    defaults: {}
+    defaults: { tana: ryurei-dana }
     tana_from: [ryurei-dana]
   - id: ryurei.usucha
     ja: 立礼 薄茶点前
@@ -439,7 +439,7 @@ temae:
     romaji: daisu temae
     en: Procedure with a daisu (basic)
     category: daisu
-    defaults: {}
+    defaults: { tana: daisu }
     tana_from: [daisu]
   - id: daisu-temae.usucha
     ja: 台子点前 薄茶点前
